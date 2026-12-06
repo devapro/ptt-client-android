@@ -10,7 +10,7 @@ On Android, the point is that you can talk **without opening the app**: a microp
 service keeps the channel connected, and you can transmit from a floating button over other apps, a
 home-screen widget, or the ongoing notification.
 
-The interface is available in English, Russian and Serbian, with an in-app switcher under
+The interface is available in English, Russian, Serbian and Italian, with an in-app switcher under
 **Settings → Language** — useful when a channel gets handed to someone who does not read whatever
 language the device owner set up.
 

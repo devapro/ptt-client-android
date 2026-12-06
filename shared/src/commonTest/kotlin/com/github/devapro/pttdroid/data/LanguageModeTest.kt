@@ -17,6 +17,7 @@ class LanguageModeTest {
         assertEquals("en", LanguageMode.ENGLISH.tag)
         assertEquals("ru", LanguageMode.RUSSIAN.tag)
         assertEquals("sr", LanguageMode.SERBIAN.tag)
+        assertEquals("it", LanguageMode.ITALIAN.tag)
     }
 
     @Test

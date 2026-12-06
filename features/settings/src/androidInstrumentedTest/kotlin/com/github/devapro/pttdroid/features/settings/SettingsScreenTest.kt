@@ -255,6 +255,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun italian_can_be_selected_and_saved() {
+        show()
+
+        rule.onNodeWithText(string(Res.string.settings_language_it)).performScrollTo().performClick()
+        rule.onNodeWithText(string(Res.string.settings_save)).performClick()
+
+        rule.runOnIdle { assertEquals(LanguageMode.ITALIAN, saved.first().languageMode) }
+    }
+
+    @Test
     fun the_stored_language_is_the_one_shown_as_selected() {
         show(AppSettings(languageMode = LanguageMode.SERBIAN))
 

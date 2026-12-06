@@ -99,13 +99,14 @@
     <string name="settings_theme_dark">Dark</string>
 
     <!-- Language. Every language picker names each language in its own script, not the reader's
-         current one, so only "System" gets translated per locale — the other three stay as
+         current one, so only "System" gets translated per locale — the other choices stay as
          written here in every locale file. -->
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System</string>
     <string name="settings_language_en">English</string>
     <string name="settings_language_ru">Русский</string>
     <string name="settings_language_sr">Српски</string>
+    <string name="settings_language_it">Italiano</string>
 
     <string name="settings_broadcast">Broadcast</string>
     <string name="settings_broadcast_start_bip">Broadcast-start bip</string>
