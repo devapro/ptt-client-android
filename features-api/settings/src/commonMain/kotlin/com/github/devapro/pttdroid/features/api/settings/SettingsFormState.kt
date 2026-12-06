@@ -38,6 +38,9 @@ data class SettingsFormState(
     val fingerprint: String,
     val accessToken: String,
     val accessTokenVisible: Boolean = false,
+    val voxEnabled: Boolean = stored.voxEnabled,
+    val voxBackground: Boolean = stored.voxBackground,
+    val voxHangMs: Int = stored.voxHangMs,
 ) {
     private val parsedAddress: ServerAddress get() = ServerAddress.parse(address)
     private val typedAddress: ServerAddress.Valid? get() = parsedAddress as? ServerAddress.Valid
@@ -70,6 +73,9 @@ data class SettingsFormState(
         displayName = displayName.trim().ifEmpty { AppSettings.DEFAULT_NAME },
         channel = channelValue ?: stored.channel,
         broadcastStartBipEnabled = broadcastStartBipEnabled,
+        voxEnabled = voxEnabled,
+        voxBackground = voxBackground,
+        voxHangMs = voxHangMs,
         floatingButtonEnabled = floatingButtonEnabled,
         hardwareButtonsEnabled = hardwareButtonsEnabled,
         hostServerEnabled = hostServerEnabled,
@@ -93,6 +99,9 @@ data class SettingsFormState(
         // Digits only, capped at two: the channel range never needs a third digit and letters
         // used to be accepted all the way to the "invalid channel" error text.
         is SettingsEdit.Channel -> copy(channel = edit.value.filter(Char::isDigit).take(2))
+        is SettingsEdit.VoxEnabled -> copy(voxEnabled = edit.enabled)
+        is SettingsEdit.VoxBackground -> copy(voxBackground = edit.enabled)
+        is SettingsEdit.VoxHang -> copy(voxHangMs = edit.ms.coerceIn(200, 3000))
         is SettingsEdit.BroadcastStartBip -> copy(broadcastStartBipEnabled = edit.enabled)
         is SettingsEdit.FloatingButton -> copy(floatingButtonEnabled = edit.enabled)
         is SettingsEdit.HardwareButtons -> copy(hardwareButtonsEnabled = edit.enabled)

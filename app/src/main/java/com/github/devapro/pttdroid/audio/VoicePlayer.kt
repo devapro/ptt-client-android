@@ -63,7 +63,7 @@ class VoicePlayer(context: Context) : VoicePlayerContract {
     private var audioTrack: AudioTrack? = null
 
     /** Owns the drain thread feeding [audioTrack]; built with the track in [prepare], torn down in [release]. */
-    private var drainLoop: PlaybackDrainLoop? = null
+    @Volatile private var drainLoop: PlaybackDrainLoop? = null
 
     /**
      * Remembered rather than passed to [prepare]: `AudioAttributes` are immutable once the
@@ -139,6 +139,7 @@ class VoicePlayer(context: Context) : VoicePlayerContract {
         val drain = PlaybackDrainLoop(
             sink = PcmWriteSink { buffer, offset, count -> track.write(buffer, offset, count) },
             maxQueuedBytes = AudioConfig.FRAME_BYTES * DRAIN_QUEUE_FRAMES,
+            deviceTailMs = maxOf(1500L, bufferSize.toLong() * 1000 / (AudioConfig.SAMPLE_RATE_HZ * AudioConfig.BYTES_PER_SAMPLE) + 500),
         )
         drain.start()
 
@@ -182,6 +183,8 @@ class VoicePlayer(context: Context) : VoicePlayerContract {
      * Hands one received frame to the drain thread; returns without waiting on the device.
      * No logging here — this runs per audio frame.
      */
+    override fun hasPendingPlayback(): Boolean = drainLoop?.hasPendingPlayback() ?: false
+
     override fun play(pcm: ByteArray) {
         drainLoop?.enqueue(pcm)
     }

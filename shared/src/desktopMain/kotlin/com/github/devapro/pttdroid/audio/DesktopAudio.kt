@@ -162,7 +162,17 @@ class DesktopVoicePlayer(private val scope: CoroutineScope) : VoicePlayerContrac
 
     // Recreated on every prepare() so a release() while frames are queued cannot have them played
     // back stale on the next reconnect.
-    private var pending: Channel<ByteArray> = newPendingChannel()
+    @Volatile private var pending: Channel<ByteArray> = newPendingChannel()
+    @Volatile private var playbackInFlight = false
+    @Volatile private var lastWriteNanos: Long? = null
+    @Volatile private var playbackTailMs = 1500L
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun hasPendingPlayback(): Boolean {
+        if (playbackInFlight || !pending.isEmpty) return true
+        val last = lastWriteNanos ?: return false
+        return (System.nanoTime() - last) / 1_000_000 < playbackTailMs
+    }
 
     private fun newPendingChannel(): Channel<ByteArray> = Channel(
         capacity = 4,
@@ -200,6 +210,7 @@ class DesktopVoicePlayer(private val scope: CoroutineScope) : VoicePlayerContrac
         }
 
         line = opened
+        playbackTailMs = maxOf(1500L, opened.bufferSize.toLong() * 1000 / (AudioConfig.SAMPLE_RATE_HZ * AudioConfig.BYTES_PER_SAMPLE) + 500)
         drainJob = scope.launch(Dispatchers.IO) {
             // Reads the [pending] property every round rather than iterating the channel captured
             // at launch: [stop] swaps the channel out from under it to discard queued frames, and
@@ -210,8 +221,14 @@ class DesktopVoicePlayer(private val scope: CoroutineScope) : VoicePlayerContrac
                 } catch (e: ClosedReceiveChannelException) {
                     continue
                 }
-                val scaled = PcmGain.scale(frame, volume)
-                runCatching { opened.write(scaled, 0, scaled.size) }
+                playbackInFlight = true
+                try {
+                    val scaled = PcmGain.scale(frame, volume)
+                    runCatching { opened.write(scaled, 0, scaled.size) }
+                } finally {
+                    lastWriteNanos = System.nanoTime()
+                    playbackInFlight = false
+                }
             }
         }
         return true

@@ -21,6 +21,9 @@ sealed interface SettingsEdit {
     data class Address(val value: String) : SettingsEdit
     data class DisplayName(val value: String) : SettingsEdit
     data class Channel(val value: String) : SettingsEdit
+    data class VoxEnabled(val enabled: Boolean) : SettingsEdit
+    data class VoxBackground(val enabled: Boolean) : SettingsEdit
+    data class VoxHang(val ms: Int) : SettingsEdit
     data class BroadcastStartBip(val enabled: Boolean) : SettingsEdit
     data class FloatingButton(val enabled: Boolean) : SettingsEdit
     data class HardwareButtons(val enabled: Boolean) : SettingsEdit
