@@ -145,4 +145,17 @@
     <string name="cd_play_record">Play message</string>
     <string name="cd_stop_record">Stop playback</string>
     <string name="cd_delete_record">Delete message</string>
+    <string name="family_setup_title">Set up simplified mode</string>
+    <string name="family_setup_hint">Choose your name and a four-digit PIN to unlock the full interface.</string>
+    <string name="family_pin">PIN (4 digits)</string>
+    <string name="family_pin_confirm">Confirm PIN</string>
+    <string name="family_pin_mismatch">PINs do not match</string>
+    <string name="family_start_child">Start in child mode</string>
+    <string name="family_setup_done">Complete setup</string>
+    <string name="family_save_error">Could not save settings</string>
+    <string name="family_lock">Enable child mode</string>
+    <string name="family_unlock">Unlock adult mode</string>
+    <string name="family_pin_wrong">Incorrect PIN</string>
+    <string name="family_unlock_action">Unlock</string>
+    <string name="family_cancel">Cancel</string>
 </resources>

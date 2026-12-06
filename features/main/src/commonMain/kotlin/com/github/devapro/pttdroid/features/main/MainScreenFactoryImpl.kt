@@ -3,6 +3,15 @@ package com.github.devapro.pttdroid.features.main
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.github.devapro.pttdroid.data.settings.FamilyPin
+import com.github.devapro.pttdroid.data.settings.AudioOutput
+import com.github.devapro.pttdroid.domain.PttController
+import com.github.devapro.pttdroid.features.api.main.MainAction
+import kotlinx.coroutines.launch
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.github.devapro.pttdroid.data.settings.AppSettings
@@ -42,19 +51,55 @@ class MainScreenFactoryImpl : MainScreenFactory {
         val navigator = LocalNavigator.currentOrThrow
 
         val state by viewModel.state.collectAsState()
-        val settings by settingsRepository.settings.collectAsState(initial = AppSettings())
+        val loadedSettings by settingsRepository.settings.collectAsState(initial = null)
+        val settings = loadedSettings ?: return
         val historyUnread by historyBadge.unread.collectAsState()
 
         rememberPttUiEvents(viewModel.event, effects)
 
+        val scope = rememberCoroutineScope()
+        val controller = koinInject<PttController>()
+        var unlock by remember { mutableStateOf(false) }
+        var setup by remember { mutableStateOf(false) }
+        if (FamilyPin.supported && setup && settings.familyPinVerifier.isEmpty()) {
+            FamilySetup(initialName = settings.displayName, onDismiss = { setup = false }) { name, pin, child ->
+                settingsRepository.completeFamilySetup(name, pin, child)
+                if (child) {
+                    controller.setAudioOutput(AudioOutput.SPEAKER)
+                    controller.setPlaybackVolume(1f)
+                    viewModel.onAction(MainAction.InitConnection)
+                }
+                setup = false
+            }
+            return
+        }
+        if (unlock) {
+            FamilyUnlock(onDismiss = { unlock = false }, onVerify = { pin ->
+                val ok = settingsRepository.unlockChildMode(pin)
+                if (ok) unlock = false
+                ok
+            })
+        }
         MainScreen(
             state = state,
             endpoint = "${settings.serverHost}:${settings.serverPort}",
             snackbarHostState = effects.snackbarHostState,
             onAction = viewModel::onAction,
             historyUnread = historyUnread,
-            onOpenSettings = { navigator.push(SettingsScreen) },
-            onOpenHistory = { navigator.push(HistoryScreen) },
+            onOpenSettings = { if (!settings.childMode) navigator.push(SettingsScreen) },
+            onOpenHistory = { if (!settings.childMode) navigator.push(HistoryScreen) },
+            childMode = settings.childMode,
+            onToggleChildMode = if (!FamilyPin.supported) null else ({
+                if (settings.childMode) unlock = true
+                else if (settings.familyPinVerifier.isEmpty()) setup = true
+                else scope.launch {
+                    settingsRepository.enableChildMode()
+                    controller.setAudioOutput(AudioOutput.SPEAKER)
+                    controller.setPlaybackVolume(1f)
+                    viewModel.onAction(MainAction.InitConnection)
+                }
+                Unit
+            }),
             audioOutput = settings.audioOutput,
             playbackVolume = settings.playbackVolume,
         )

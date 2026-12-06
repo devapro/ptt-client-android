@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
+import com.github.devapro.pttdroid.data.settings.SettingsRepository
+import com.github.devapro.pttdroid.data.settings.FamilyPin
 import kotlinx.coroutines.launch
 
 /**
@@ -36,6 +39,7 @@ import kotlinx.coroutines.launch
 class MainViewModel(
     private val actionProcessor: MainActionProcessor,
     private val controller: PttController,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel(), MviViewModel<MainState, MainAction, UiEvent> {
 
     private val _state = MutableStateFlow(MainState())
@@ -73,6 +77,14 @@ class MainViewModel(
 
     override fun onAction(action: MainAction) {
         viewModelScope.launch {
+            if (FamilyPin.supported && (action == MainAction.InitConnection || action == MainAction.Disconnect ||
+                    action is MainAction.SetChannel || action is MainAction.SetAudioOutput ||
+                    action is MainAction.SetPlaybackVolume || action is MainAction.SavePlaybackVolume)) {
+                val settings = settingsRepository.settings.first()
+                if (settings.childMode && (action == MainAction.Disconnect ||
+                        action is MainAction.SetChannel || action is MainAction.SetAudioOutput ||
+                        action is MainAction.SetPlaybackVolume || action is MainAction.SavePlaybackVolume)) return@launch
+            }
             val result = actionProcessor.process(action, _state.value)
             _state.value = result.state
             result.event?.let { _event.trySend(it) }

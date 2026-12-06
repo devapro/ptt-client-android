@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -62,8 +63,11 @@ class PttForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (val action = intent?.action) {
             PttServiceCommands.ACTION_STOP -> {
-                stopSelfCleanly()
-                return START_NOT_STICKY
+                scope.launch {
+                    if (!settingsRepository.settings.first().childMode) stopSelfCleanly()
+                    else promoteToForeground()
+                }
+                return START_STICKY
             }
 
             PttServiceCommands.ACTION_TOGGLE_TALK -> {
@@ -89,7 +93,7 @@ class PttForegroundService : Service() {
                 )
                 scope.launch {
                     promoteToForeground()
-                    controller.setChannel(channel)
+                    if (!settingsRepository.settings.first().childMode) controller.setChannel(channel)
                 }
             }
 
@@ -120,7 +124,7 @@ class PttForegroundService : Service() {
         // notification on a missing channel crashes the app with "Bad notification for
         // startForeground". `ensureChannel` is idempotent.
         PttNotifications.ensureChannel(this)
-        val notification = PttNotifications.build(this, controller.state.value)
+        val notification = PttNotifications.build(this, controller.state.value, settingsRepository.settings.first().childMode)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         } else {
@@ -248,7 +252,7 @@ class PttForegroundService : Service() {
         if (!manager.areNotificationsEnabled()) return
 
         runCatching {
-            manager.notify(PttNotifications.NOTIFICATION_ID, PttNotifications.build(this, state))
+            manager.notify(PttNotifications.NOTIFICATION_ID, PttNotifications.build(this, state, settingsRepository.settings.first().childMode))
         }.onFailure { Timber.d("Notification update rejected: %s", it.toString()) }
     }
 
