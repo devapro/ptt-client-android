@@ -60,7 +60,7 @@ a snackbar.
 - **Appearance** — System / Light / Dark. The app follows the system by default, but a radio gets
   pulled out at night on a phone whose owner has never touched the system theme, so it can be
   forced per-app.
-- **Language** — System / English / Russian / Serbian. This is a walkie-talkie: it gets handed to
+- **Language** — System / English / Russian / Serbian / Italian. This is a walkie-talkie: it gets handed to
   someone who does not read whatever language the phone owner set up — a guest, a kid, a coworker
   borrowing a channel for the afternoon — so the UI language can be forced independently of the
   device's own locale. A system locale that is none of the three falls back to English. On
