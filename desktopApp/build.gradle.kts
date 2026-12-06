@@ -54,6 +54,10 @@ compose.desktop {
     application {
         mainClass = "com.github.devapro.pttdroid.desktop.MainKt"
         nativeDistributions {
+            // Preferences DataStore's shaded Protobuf uses sun.misc.Unsafe when writing.
+            // jlink's reduced runtime must contain this module, including in packaged apps.
+            modules("jdk.unsupported")
+
             // Each format is bound to one OS by jpackage — Deb to Linux, Msi/Exe to Windows,
             // Dmg to macOS — and cannot be cross-built, so `packageDeb` is the only one of these
             // that works on this machine. .github/workflows/desktop.yml builds the rest on their
