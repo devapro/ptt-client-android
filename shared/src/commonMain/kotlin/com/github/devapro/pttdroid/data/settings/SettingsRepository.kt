@@ -49,6 +49,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             playbackVolume = AppSettings.clampVolume(
                 prefs[KEY_PLAYBACK_VOLUME] ?: AppSettings.DEFAULT_PLAYBACK_VOLUME,
             ),
+            voxEnabled = prefs[KEY_VOX] ?: false,
+            voxSensitivity = (prefs[KEY_VOX_SENSITIVITY] ?: 65).coerceIn(0, 100),
+            voxHangMs = (prefs[KEY_VOX_HANG] ?: 1000).coerceIn(200, 3000),
+            voxBackground = prefs[KEY_VOX_BACKGROUND] ?: false,
             floatingButtonX = prefs[KEY_FLOATING_X] ?: 0,
             floatingButtonY = prefs[KEY_FLOATING_Y] ?: 300,
         )
@@ -66,6 +70,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
      * writing them here could only ever write back a stale copy.
      */
     suspend fun save(settings: AppSettings) = edit { prefs ->
+        prefs[KEY_VOX] = settings.voxEnabled
+        prefs[KEY_VOX_SENSITIVITY] = settings.voxSensitivity.coerceIn(0, 100)
+        prefs[KEY_VOX_HANG] = settings.voxHangMs.coerceIn(200, 3000)
+        prefs[KEY_VOX_BACKGROUND] = settings.voxBackground
         prefs[KEY_SERVER_MODE] = settings.serverMode.name
         // The custom address is written in both modes: it is what Custom comes back to.
         prefs[KEY_HOST] = settings.customHost.trim()
@@ -85,6 +93,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         prefs[KEY_CERT_SHA256] = CertificatePin.normalize(settings.certificateSha256)
         prefs[KEY_ACCESS_TOKEN] = settings.accessToken.trim().take(AppSettings.MAX_TOKEN_LENGTH)
     }
+
+    suspend fun setVoxEnabled(enabled: Boolean) = edit { it[KEY_VOX] = enabled }
+    suspend fun setVoxSensitivity(value: Int) = edit { it[KEY_VOX_SENSITIVITY] = value.coerceIn(0, 100) }
 
     suspend fun setChannel(channel: Int) = edit { prefs ->
         prefs[KEY_CHANNEL] = AppSettings.clampChannel(channel)
@@ -126,6 +137,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        val KEY_VOX = booleanPreferencesKey("vox_enabled")
+        val KEY_VOX_SENSITIVITY = intPreferencesKey("vox_sensitivity")
+        val KEY_VOX_HANG = intPreferencesKey("vox_hang_ms")
+        val KEY_VOX_BACKGROUND = booleanPreferencesKey("vox_background")
         val KEY_SERVER_MODE = stringPreferencesKey("server_mode")
         val KEY_HOST = stringPreferencesKey("server_host")
         val KEY_PORT = intPreferencesKey("server_port")

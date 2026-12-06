@@ -255,6 +255,19 @@ private fun SettingsScreenContent(
                 onAction = onAction,
             )
 
+            if (com.github.devapro.pttdroid.audio.canUseVox) {
+                SectionCard(title = stringResource(Res.string.vox_title)) {
+                    ToggleRow(title = stringResource(Res.string.vox_title), summary = stringResource(Res.string.vox_summary),
+                        checked = form.voxEnabled, onCheckedChange = { onAction(SettingsAction.EditSettings(SettingsEdit.VoxEnabled(it))) })
+                    ToggleRow(title = stringResource(Res.string.vox_background), summary = stringResource(Res.string.vox_background_summary),
+                        checked = form.voxBackground, onCheckedChange = { onAction(SettingsAction.EditSettings(SettingsEdit.VoxBackground(it))) })
+                    Text(stringResource(Res.string.vox_hang, form.voxHangMs))
+                    androidx.compose.material3.Slider(value = form.voxHangMs.toFloat(),
+                        onValueChange = { onAction(SettingsAction.EditSettings(SettingsEdit.VoxHang((it / 100).toInt() * 100))) },
+                        valueRange = 200f..3000f, steps = 27)
+                }
+            }
+
             AppearanceSection(
                 themeMode = form.themeMode,
                 onAction = onAction,

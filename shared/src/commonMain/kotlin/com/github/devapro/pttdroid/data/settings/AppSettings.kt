@@ -52,6 +52,10 @@ data class AppSettings(
     val playbackVolume: Float = DEFAULT_PLAYBACK_VOLUME,
     val floatingButtonX: Int = 0,
     val floatingButtonY: Int = 300,
+    val voxEnabled: Boolean = false,
+    val voxSensitivity: Int = 65,
+    val voxHangMs: Int = 1000,
+    val voxBackground: Boolean = false,
 ) {
     val serverHost: String get() = if (serverMode.isCustom) customHost.trim() else DEFAULT_HOST
 

@@ -2,6 +2,8 @@ package com.github.devapro.pttdroid.domain
 
 import com.github.devapro.pttdroid.PttLog
 import com.github.devapro.pttdroid.audio.AudioConfig
+import com.github.devapro.pttdroid.audio.VoxActivity
+import com.github.devapro.pttdroid.audio.VoxPreRoll
 import com.github.devapro.pttdroid.audio.VoicePlayerContract
 import com.github.devapro.pttdroid.audio.VoiceRecorderContract
 import com.github.devapro.pttdroid.data.settings.AppSettings
@@ -29,6 +31,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
+import kotlin.time.TimeSource
+import kotlin.math.log10
+import com.github.devapro.pttdroid.audio.PcmLevel
+import com.github.devapro.pttdroid.audio.canUseVox
+import kotlinx.coroutines.CoroutineStart
 
 /**
  * Owns the PTT session: the socket, the recorder and the player.
@@ -55,6 +67,8 @@ class PttController(
     private val historyCapture: BackgroundRecordCapture,
     /** Replays saved records through [player]. See `history/HistoryPlayback`. */
     private val historyPlayback: HistoryPlayback,
+    private val settingsChanges: Flow<AppSettings>? = null,
+    private val foregroundProvider: ForegroundProvider = ForegroundProvider { true },
 ) {
     private val _state = MutableStateFlow(PttState())
     val state: StateFlow<PttState> = _state.asStateFlow()
@@ -64,6 +78,40 @@ class PttController(
     private var audioPumpJob: Job? = null
     private var keepaliveJob: Job? = null
     private var playingIdJob: Job? = null
+    private var audioSettingsJob: Job? = null
+    private var voxJob: Job? = null
+    private val audioSettings = MutableStateFlow(AppSettings())
+    // Both paths share a single microphone. A manual press can preempt idle VOX capture.
+    private val captureMutex = Mutex()
+    private val voxCapturing = MutableStateFlow(false)
+    private val voxOwnsFloor = MutableStateFlow(false)
+    private val voxManualHold = MutableStateFlow(false)
+    private val _micDb = MutableStateFlow(-60f)
+    val micDb = _micDb.asStateFlow()
+    private val _micPeakDb = MutableStateFlow(-60f)
+    val micPeakDb = _micPeakDb.asStateFlow()
+    private var peakStart = TimeSource.Monotonic.markNow()
+    private var peakMax = -60f
+    private val thresholdOverride = MutableStateFlow<Int?>(null)
+    fun previewVoxSensitivity(value: Int?) { thresholdOverride.value = value?.coerceIn(0, 100) }
+
+    private fun resetMeter() {
+        _micDb.value = -60f
+        _micPeakDb.value = -60f
+        peakStart = TimeSource.Monotonic.markNow()
+        peakMax = -60f
+    }
+    private fun measure(pcm: ByteArray) {
+        val level = (20 * log10(PcmLevel.rms(pcm).coerceAtLeast(0.001))).toFloat().coerceIn(-60f, 0f)
+        _micDb.value = level
+        if (peakStart.elapsedNow().inWholeMilliseconds >= 1500) {
+            _micPeakDb.value = peakMax
+            peakStart = TimeSource.Monotonic.markNow()
+            peakMax = level
+        } else peakMax = maxOf(peakMax, level)
+    }
+
+    private val lastLivePlayback = MutableStateFlow<kotlin.time.TimeMark?>(null)
 
     init {
         // The one thing the controller takes *from* its collaborators' state: playback reports
@@ -72,6 +120,7 @@ class PttController(
         // the scope outlives the controller by a collect that can never return.
         playingIdJob = scope.launch {
             historyPlayback.playingId.collect { id ->
+                if (id == null && _state.value.historyPlayingId != null) lastLivePlayback.value = TimeSource.Monotonic.markNow()
                 _state.update { if (it.historyPlayingId != id) it.copy(historyPlayingId = id) else it }
             }
         }
@@ -94,18 +143,41 @@ class PttController(
         if (sessionJob?.isActive == true) return
         eventJob = eventJob ?: scope.launch { observeEvents() }
         sessionJob = scope.launch { runSessionLoop() }
+        audioSettingsJob = settingsChanges?.let { changes ->
+            scope.launch {
+                changes.collect { settings ->
+                    audioSettings.value = settings
+                    if (canUseVox && settings.voxEnabled) {
+                        if (voxJob?.isActive != true) voxJob = scope.launch { runVox() }
+                    } else {
+                        if (voxOwnsFloor.value) releaseTalk()
+                        voxJob?.cancel()
+                        voxJob = null
+                    }
+                }
+            }
+        }
     }
 
     fun stop() {
         sessionJob?.cancel()
         sessionJob = null
+        eventJob?.cancel()
+        eventJob = null
+        audioSettingsJob?.cancel()
+        audioSettingsJob = null
+        voxJob?.cancel()
+        voxJob = null
         stopKeepalive()
         stopTransmit()
-        scope.launch { connection.disconnect() }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { connection.disconnect() }
+        historyCapture.onSessionClosed()
+        stopHistoryPlayback()
         player.release()
         _state.update {
             it.copy(
                 status = ConnectionStatus.Disconnected,
+                voxListening = false,
                 isTransmitting = false,
                 isRequestingFloor = false,
                 isFloorHeldByOther = false,
@@ -152,19 +224,34 @@ class PttController(
      * confirming it is ours, so two people pressing at once cannot both transmit.
      */
     fun requestTalk() {
-        val current = _state.value
-        if (!current.canTalk || current.isTransmitting || current.isRequestingFloor) return
-        _state.update { it.copy(isRequestingFloor = true) }
+        // A manual hold can take over a VOX transmission; release then ends it normally.
+        if (voxOwnsFloor.value && (_state.value.isTransmitting || _state.value.isRequestingFloor)) {
+            voxManualHold.value = true
+            return
+        }
+        requestFloor(automatic = false)
+    }
+
+    private fun requestFloor(automatic: Boolean): Boolean {
+        while (true) {
+            val current = _state.value
+            if (!current.canTalk || current.isTransmitting || current.isRequestingFloor) return false
+            if (_state.compareAndSet(current, current.copy(isRequestingFloor = true))) break
+        }
+        voxOwnsFloor.value = automatic
+        voxManualHold.value = false
         scope.launch {
             // The send reports whether the frame reached the wire. A null session used to fail
             // silently here, leaving `isRequestingFloor` set with no request outstanding — the
             // UI sat waiting and retries were blocked until the next disconnect or a gesture
             // release. Roll the optimistic flag back on failure instead.
+            if (!_state.value.isRequestingFloor) return@launch
             if (!connection.send(TalkRequest)) {
                 stopTransmit()
                 _state.update { it.copy(isRequestingFloor = false, isTransmitting = false) }
             }
         }
+        return true
     }
 
     fun releaseTalk() {
@@ -261,6 +348,9 @@ class PttController(
 
                 is ConnectionEvent.Audio -> {
                     markInbound()
+                    lastLivePlayback.value = TimeSource.Monotonic.markNow()
+                    // Even malformed/out-of-order audio must never be echoed by automatic TX.
+                    if (voxOwnsFloor.value && !voxManualHold.value) releaseTalk()
                     // Live audio owns the speaker: a history replay standing in the way is
                     // silenced rather than ducked, and the rest of the transmission is heard.
                     stopHistoryPlayback()
@@ -416,7 +506,8 @@ class PttController(
                     floorHolderName = floor.holderName,
                 )
             }
-            startTransmit()
+            // VOX already owns an open microphone and sends its buffered audio at wire pace.
+            if (!voxOwnsFloor.value) startTransmit()
         } else if (!heldByUs) {
             if (heldBySomeone) stopHistoryPlayback()
             stopTransmit()
@@ -452,9 +543,14 @@ class PttController(
                 }
             }
             if (!isActive) return@launch
-            recorder.start()
-            for (chunk in recorder.frames) {
-                if (!isActive || !connection.sendAudio(chunk)) break
+            captureMutex.withLock {
+                if (!isActive || !_state.value.isTransmitting) return@withLock
+                resetMeter()
+                recorder.start()
+                for (chunk in recorder.frames) {
+                    measure(chunk)
+                    if (!isActive || !connection.sendAudio(chunk)) break
+                }
             }
         }
     }
@@ -462,7 +558,106 @@ class PttController(
     private fun stopTransmit() {
         audioPumpJob?.cancel()
         audioPumpJob = null
-        recorder.stop()
+        voxOwnsFloor.value = false
+        voxManualHold.value = false
+        // The VOX loop closes its own microphone in finally, before another path can open it.
+        if (!voxCapturing.value) { recorder.stop(); resetMeter() }
+    }
+
+    private fun voxAllowed(): Boolean {
+        val s = _state.value
+        val cfg = audioSettings.value
+        return canUseVox && cfg.voxEnabled && s.canTalk &&
+            (cfg.voxBackground || foregroundProvider.isForeground()) &&
+            !historyPlayback.isPlaying && s.historyPlayingId == null &&
+            !player.hasPendingPlayback() &&
+            (lastLivePlayback.value?.elapsedNow()?.inWholeMilliseconds?.let { it >= 1500 } ?: true)
+    }
+
+    private fun manualFloorInUse(): Boolean =
+        !voxOwnsFloor.value && (_state.value.isTransmitting || _state.value.isRequestingFloor)
+
+    private suspend fun runVox() {
+        while (kotlinx.coroutines.currentCoroutineContext().isActive && audioSettings.value.voxEnabled) {
+            if (voxAllowed() && !manualFloorInUse()) {
+                captureMutex.withLock {
+                    if (voxAllowed() && !manualFloorInUse()) captureVox()
+                }
+            }
+            // Avoid repeatedly reopening a failed microphone or a channel that is still busy.
+            delay(100)
+        }
+    }
+
+    private suspend fun captureVox() {
+        val detector = VoxActivity()
+        val buffer = VoxPreRoll()
+        var requestedAt: kotlin.time.TimeMark? = null
+        var sentBip = false
+        voxCapturing.value = true
+        try {
+            // Discard any tail left by the previous capture session.
+            while (recorder.frames.tryReceive().isSuccess) Unit
+            resetMeter()
+            recorder.start()
+            while (kotlinx.coroutines.currentCoroutineContext().isActive && voxAllowed() && !manualFloorInUse()) {
+                if (requestedAt != null && !voxOwnsFloor.value) break
+                val frame = withTimeoutOrNull(200) { recorder.frames.receiveCatching().getOrNull() }
+                // A receive, history playback, disconnect or manual request may have raced the read.
+                if (!voxAllowed() || manualFloorInUse()) break
+                if (requestedAt != null && !voxOwnsFloor.value) break
+                if (frame == null) break
+                if (frame.size != AudioConfig.FRAME_BYTES) continue
+                _state.update { if (it.voxListening) it else it.copy(voxListening = true) }
+                val cfg = audioSettings.value
+                val transmitting = _state.value.isTransmitting && voxOwnsFloor.value
+                measure(frame)
+                val speech = detector.observe(frame, thresholdOverride.value ?: cfg.voxSensitivity, transmitting)
+
+                if (requestedAt == null) {
+                    buffer.remember(frame)
+                    if (speech && requestFloor(automatic = true)) {
+                        requestedAt = TimeSource.Monotonic.markNow()
+                    }
+                    continue
+                }
+
+                if (!voxOwnsFloor.value || (!transmitting && !_state.value.isRequestingFloor)) break
+                if (!transmitting) {
+                    if (requestedAt.elapsedNow().inWholeMilliseconds >= 1200 || !buffer.queue(frame)) break
+                    continue
+                }
+                if (!sentBip) {
+                    sentBip = true
+                    if (cfg.broadcastStartBipEnabled) {
+                        for (bip in AudioConfig.broadcastStartBipFrames()) {
+                            if (!voxAllowed() || !voxOwnsFloor.value || !_state.value.isTransmitting) break
+                            if (!connection.sendAudio(bip)) break
+                        }
+                    }
+                }
+                if (!buffer.queue(frame)) break
+                val outgoing = buffer.next() ?: continue
+                if (!voxAllowed() || !voxOwnsFloor.value || !_state.value.isTransmitting) break
+                if (!connection.sendAudio(outgoing)) break
+                // Allow the buffered end of the sentence to reach the receiver before release.
+                if (!voxManualHold.value && detector.quietMs >= cfg.voxHangMs + buffer.delayMs) break
+            }
+            if (requestedAt != null && voxOwnsFloor.value) releaseTalk()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (requestedAt != null && voxOwnsFloor.value) releaseTalk()
+            PttLog.w(e) { "VOX capture failed; microphone will be retried" }
+            delay(1000)
+        } finally {
+            runCatching { recorder.stop() }
+                .onFailure { PttLog.w(it) { "Could not stop VOX capture" } }
+            while (recorder.frames.tryReceive().isSuccess) Unit
+            resetMeter()
+            voxCapturing.value = false
+            _state.update { if (it.voxListening) it.copy(voxListening = false) else it }
+        }
     }
 
     private companion object {

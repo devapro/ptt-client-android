@@ -145,4 +145,13 @@
     <string name="cd_play_record">Play message</string>
     <string name="cd_stop_record">Stop playback</string>
     <string name="cd_delete_record">Delete message</string>
+    <string name="vox_title">Voice activation (VOX)</string>
+    <string name="vox_summary">Transmit automatically when microphone audio exceeds the threshold.</string>
+    <string name="vox_background">Allow VOX in background</string>
+    <string name="vox_background_summary">Keep voice activation available when the app is not in the foreground.</string>
+    <string name="vox_hang">Release delay: %1$d ms</string>
+    <string name="vox_enable">Enable VOX</string>
+    <string name="vox_disable">Disable VOX</string>
+    <string name="vox_gate_label">Threshold: %1$d dBFS</string>
+    <string name="vox_meter_label">Mic: %1$d dBFS</string>
 </resources>

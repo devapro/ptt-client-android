@@ -49,12 +49,21 @@ internal class PlaybackDrainLoop(
     /** How long [enqueue] waits for queue room before dropping the oldest frame and retrying;
      *  the drain thread consumes in real time, so this is only ever hit by a wedged device. */
     private val enqueueTimeoutMs: Long = 200,
+    private val deviceTailMs: Long = 1500,
 ) {
     private val running = AtomicBoolean(false)
     private val queue = LinkedBlockingQueue<ByteArray>()
 
     /** True while the drain thread holds a frame mid-write, so "idle" excludes a partial in flight. */
     private val inFlight = AtomicBoolean(false)
+    @Volatile private var lastWriteNanos: Long? = null
+
+    /** A slow native write or a deep queue must keep VOX inhibited even after floor release. */
+    fun hasPendingPlayback(): Boolean {
+        if (queue.isNotEmpty() || inFlight.get()) return true
+        val last = lastWriteNanos ?: return false
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - last) < deviceTailMs
+    }
 
     @Volatile
     private var drainThread: Thread? = null
@@ -147,6 +156,7 @@ internal class PlaybackDrainLoop(
                 val ok = try {
                     drainFrame(frame)
                 } finally {
+                    lastWriteNanos = System.nanoTime()
                     inFlight.set(false)
                 }
                 if (!ok) running.set(false)

@@ -1,6 +1,15 @@
 package com.github.devapro.pttdroid.features.main
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Column
+import com.github.devapro.pttdroid.audio.canUseVox
+import com.github.devapro.pttdroid.domain.PttController
+import com.github.devapro.pttdroid.shared.resources.*
+import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -47,7 +56,32 @@ class MainScreenFactoryImpl : MainScreenFactory {
 
         rememberPttUiEvents(viewModel.event, effects)
 
+        val controller = koinInject<PttController>()
+        val scope = rememberCoroutineScope()
+        val micDb by controller.micDb.collectAsState()
+        val peakDb by controller.micPeakDb.collectAsState()
+        var tuning by remember { mutableStateOf<Int?>(null) }
+        DisposableEffect(Unit) { onDispose { controller.previewVoxSensitivity(null) } }
+        LaunchedEffect(settings.voxEnabled) { if (!settings.voxEnabled) { tuning = null; controller.previewVoxSensitivity(null) } }
         MainScreen(
+            voxControls = if (!canUseVox || !state.micPermissionGranted) null else ({
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    TextButton(onClick = { scope.launch { settingsRepository.setVoxEnabled(!settings.voxEnabled) } }) {
+                        Text(stringResource(if (settings.voxEnabled) Res.string.vox_disable else Res.string.vox_enable))
+                    }
+                    if (settings.voxEnabled) VoxGate(tuning ?: settings.voxSensitivity, micDb,
+                        state.ptt.voxListening || state.ptt.isTransmitting, false,
+                        onChange = { tuning = it; controller.previewVoxSensitivity(it) },
+                        onFinished = {
+                            val value = tuning
+                            if (value != null) scope.launch {
+                                settingsRepository.setVoxSensitivity(value)
+                                settingsRepository.settings.first { it.voxSensitivity == value }
+                                if (tuning == value) { tuning = null; controller.previewVoxSensitivity(null) }
+                            }
+                        }, peak = peakDb)
+                }
+            }),
             state = state,
             endpoint = "${settings.serverHost}:${settings.serverPort}",
             snackbarHostState = effects.snackbarHostState,

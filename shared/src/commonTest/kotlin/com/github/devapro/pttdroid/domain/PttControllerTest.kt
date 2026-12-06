@@ -20,6 +20,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.github.devapro.pttdroid.data.settings.AppSettings
+import com.github.devapro.pttdroid.audio.AudioConfig
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -137,6 +140,7 @@ class PttControllerTest {
         settingsProvider: suspend () -> com.github.devapro.pttdroid.data.settings.AppSettings = {
             settings
         },
+        settingsChanges: Flow<AppSettings>? = null,
     ): Triple<PttController, FakeConnection, Pair<FakeRecorder, FakePlayer>> {
         val connection = FakeConnection()
         val recorder = FakeRecorder()
@@ -151,8 +155,66 @@ class PttControllerTest {
             scope = scope,
             historyCapture = historyCapture,
             historyPlayback = historyPlayback,
+            settingsChanges = settingsChanges,
         )
         return Triple(controller, connection, recorder to player)
+    }
+
+    private fun voxSpeechFrame() = ByteArray(AudioConfig.FRAME_BYTES).also { frame ->
+        for (i in 0 until frame.size step 2) {
+            frame[i] = 0x00
+            frame[i + 1] = 0x10
+        }
+    }
+
+    @Test
+    fun `VOX waits for floor grant and turning it off releases the channel`() = runTest(UnconfinedTestDispatcher()) {
+        val settings = MutableStateFlow(AppSettings(voxEnabled = true, broadcastStartBipEnabled = false))
+        val (controller, connection, fakes) = harness(this, settings.value, settingsChanges = settings)
+        try {
+            controller.start()
+            connection.inbound.emit(ConnectionEvent.Connected)
+            connection.inbound.emit(ConnectionEvent.Control(Welcome("me", 1, 2)))
+            advanceTimeBy(110)
+            assertEquals(1, fakes.first.started)
+            fakes.first.frames.send(voxSpeechFrame())
+            fakes.first.frames.send(voxSpeechFrame())
+            assertTrue(TalkRequest in connection.sent)
+            assertTrue(connection.audioFrames.isEmpty(), "no audio before grant")
+            connection.inbound.emit(ConnectionEvent.Control(Floor("me", "Me", isSelf = true)))
+            fakes.first.frames.send(voxSpeechFrame())
+            assertEquals(1, connection.audioFrames.size)
+            assertEquals(1, fakes.first.started, "VOX keeps the same microphone session")
+            settings.value = settings.value.copy(voxEnabled = false)
+            assertTrue(TalkRelease in connection.sent)
+            assertFalse(controller.state.value.isTransmitting)
+            assertFalse(controller.state.value.voxListening)
+        } finally { controller.shutdown() }
+    }
+
+    @Test
+    fun `incoming playback blocks VOX and the loudspeaker tail cannot request a floor`() = runTest(UnconfinedTestDispatcher()) {
+        val settings = MutableStateFlow(AppSettings(voxEnabled = true))
+        val (controller, connection, fakes) = harness(this, settings.value, settingsChanges = settings)
+        try {
+            controller.start()
+            connection.inbound.emit(ConnectionEvent.Connected)
+            connection.inbound.emit(ConnectionEvent.Control(Welcome("me", 1, 2)))
+            advanceTimeBy(110)
+            fakes.first.frames.send(voxSpeechFrame())
+            connection.inbound.emit(ConnectionEvent.Control(Floor("alice", "Alice", isSelf = false)))
+            connection.inbound.emit(ConnectionEvent.Audio(voxSpeechFrame()))
+            // Echo arriving in the currently pending microphone read is discarded.
+            fakes.first.frames.send(voxSpeechFrame())
+            advanceTimeBy(250)
+            assertFalse(controller.state.value.voxListening)
+            connection.inbound.emit(ConnectionEvent.Control(Floor(null, null, isSelf = false)))
+            advanceTimeBy(300)
+            fakes.first.frames.trySend(voxSpeechFrame())
+            fakes.first.frames.trySend(voxSpeechFrame())
+            assertFalse(TalkRequest in connection.sent)
+            assertTrue(connection.audioFrames.isEmpty())
+        } finally { controller.shutdown() }
     }
 
     @Test

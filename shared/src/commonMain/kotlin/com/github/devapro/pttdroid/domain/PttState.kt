@@ -24,6 +24,8 @@ data class PttState(
     val lastError: String? = null,
     /** The history record currently being replayed through the speaker, or null. */
     val historyPlayingId: String? = null,
+    /** True only while automatic microphone capture is actually receiving frames. */
+    val voxListening: Boolean = false,
 ) {
     val isConnected: Boolean get() = status is ConnectionStatus.Connected
 

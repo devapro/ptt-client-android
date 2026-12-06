@@ -32,6 +32,9 @@ interface VoicePlayerContract {
     fun prepare(): Boolean
     fun play(pcm: ByteArray)
 
+    /** Pending/in-flight audio and the native output tail; VOX must wait for these to drain. */
+    fun hasPendingPlayback(): Boolean = false
+
     /**
      * Cuts off whatever [play] has already fed the device: everything queued or buffered but not
      * yet audible is discarded, immediately, and the device stays ready for further [play] calls.
