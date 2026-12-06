@@ -99,6 +99,7 @@
     <string name="settings_language_en">English</string>
     <string name="settings_language_ru">Русский</string>
     <string name="settings_language_sr">Српски</string>
+    <string name="settings_language_it">Italiano</string>
 
     <string name="settings_broadcast">Пренос</string>
     <string name="settings_broadcast_start_bip">Звучни сигнал почетка преноса</string>

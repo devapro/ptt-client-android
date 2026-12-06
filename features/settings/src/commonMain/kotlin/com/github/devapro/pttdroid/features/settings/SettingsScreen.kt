@@ -616,13 +616,14 @@ private val LANGUAGE_MODES = listOf(
     LanguageMode.ENGLISH to Res.string.settings_language_en,
     LanguageMode.RUSSIAN to Res.string.settings_language_ru,
     LanguageMode.SERBIAN to Res.string.settings_language_sr,
+    LanguageMode.ITALIAN to Res.string.settings_language_it,
 )
 
 /**
  * A short, closed set of choices — every option visible, one tap to change, nothing hidden behind
  * a label the way a dropdown hides it. Two or three options is exactly what this control is for.
  *
- * Each label stays on one line and shrinks to fit instead of wrapping. The language row has four
+ * Each label stays on one line and shrinks to fit instead of wrapping. The language row has five
  * segments on a phone-width card, and a long label ("Русский") next to the selected segment's
  * check mark used to break mid-word onto a second line and make its segment taller than the rest.
  * The label never grows past the button's own text size, and never shrinks below

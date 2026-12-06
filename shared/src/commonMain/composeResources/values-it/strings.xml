@@ -1,0 +1,129 @@
+<resources>
+
+    <string name="app_name">PTTdroid</string>
+
+    <string name="status_disconnected">Non connesso</string>
+    <string name="status_connecting">Connessione in corso…</string>
+    <string name="status_ready">Canale libero</string>
+    <string name="status_requesting">Richiesta in corso…</string>
+    <string name="status_transmitting">Stai trasmettendo</string>
+    <string name="status_receiving">Ricezione in corso</string>
+    <string name="status_receiving_from">%1$s sta parlando</string>
+    <string name="someone">Qualcuno</string>
+
+    <string name="ptt_cap_offline">OFFLINE</string>
+    <string name="ptt_cap_linking">CONNESSIONE</string>
+    <string name="ptt_cap_talk">PREMI</string>
+    <string name="ptt_cap_wait">ATTENDI</string>
+    <string name="ptt_cap_on_air">IN ONDA</string>
+    <string name="ptt_cap_busy">OCCUPATO</string>
+
+    <string name="channel_label">Canale</string>
+    <string name="settings">Impostazioni</string>
+    <string name="ptt_hold_to_talk">Tieni premuto per parlare</string>
+    <string name="ptt_release_to_stop">Rilascia per terminare</string>
+    <string name="ptt_requesting">In attesa del canale…</string>
+    <string name="ptt_blocked">Qualcun altro sta parlando</string>
+    <string name="ptt_offline">Non connesso al server</string>
+    <string name="main_connect">Connetti</string>
+    <string name="main_disconnect">Disconnetti</string>
+    <plurals name="peers_online">
+        <item quantity="one">%1$d radio connessa</item>
+        <item quantity="other">%1$d radio connesse</item>
+    </plurals>
+    <string name="main_channel_number">Canale %1$d</string>
+
+    <string name="audio_out_speaker">Altoparlante</string>
+    <string name="audio_out_earpiece">Auricolare</string>
+    <string name="audio_volume">Volume</string>
+
+    <string name="cd_settings">Apri le impostazioni</string>
+    <string name="cd_back">Indietro</string>
+    <string name="cd_ptt_toggle">Attiva o disattiva la trasmissione</string>
+    <string name="cd_channel_down">Canale precedente</string>
+    <string name="cd_channel_up">Canale successivo</string>
+    <string name="cd_dismiss_error">Chiudi</string>
+    <string name="cd_audio_out_speaker">Riproduci tramite altoparlante</string>
+    <string name="cd_audio_out_earpiece">Riproduci tramite auricolare</string>
+    <string name="cd_audio_volume">Volume di riproduzione</string>
+
+    <string name="notification_channel_name">Sessione PTT</string>
+    <string name="notification_channel_description">Mantiene attiva la connessione push-to-talk</string>
+    <string name="notification_title">PTT · canale %1$d</string>
+    <string name="action_start_talking">Parla</string>
+    <string name="action_stop_talking">Interrompi</string>
+    <string name="action_stop_service">Disconnetti</string>
+
+    <string name="settings_server">Server</string>
+    <string name="settings_server_caption">Il dispositivo su cui è in esecuzione ptt-server oppure questo telefono, se funge da server.</string>
+    <string name="settings_server_default">Predefinito</string>
+    <string name="settings_server_custom">Personalizzato</string>
+    <string name="settings_server_default_summary">Si connette all’indirizzo predefinito dell’app. Scegli Personalizzato per usare il tuo server.</string>
+    <string name="settings_server_url">Indirizzo del server</string>
+    <string name="settings_server_url_summary">Un nome host, host:porta oppure un URL completo copiato dal log del server o da un tunnel.</string>
+    <string name="settings_endpoint">Si connetterà a %1$s</string>
+
+    <string name="settings_security">Sicurezza</string>
+    <string name="settings_security_caption">Imposta questi valori in base alla configurazione del server, che li mostra all’avvio.</string>
+    <string name="settings_tls">Connessione cifrata</string>
+    <string name="settings_tls_summary">Connettiti tramite wss:// anziché ws://</string>
+    <string name="settings_fingerprint">Impronta del certificato (SHA-256)</string>
+    <string name="settings_fingerprint_summary">Lascia vuoto se il server dispone di un certificato pubblicamente attendibile, ad esempio tramite un tunnel. Per un certificato autofirmato, incolla l’impronta riportata nel log del server.</string>
+    <string name="settings_tls_host_conflict">Il server ospitato su questo dispositivo supporta solo connessioni non cifrate. Disattiva la cifratura oppure usa un server dotato di certificato.</string>
+    <string name="settings_token">Token di accesso</string>
+    <string name="settings_token_summary">Necessario solo se il server è stato avviato con un token.</string>
+    <string name="settings_show">Mostra</string>
+    <string name="settings_hide">Nascondi</string>
+
+    <string name="settings_identity">Identità</string>
+    <string name="settings_identity_caption">Visibile a tutti gli utenti del canale mentre trasmetti.</string>
+    <string name="settings_display_name">Nome visualizzato</string>
+    <string name="settings_channel">Canale (1–99)</string>
+    <string name="settings_appearance">Aspetto</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Chiaro</string>
+    <string name="settings_theme_dark">Scuro</string>
+
+    <string name="settings_language">Lingua</string>
+    <string name="settings_language_system">Sistema</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_ru">Русский</string>
+    <string name="settings_language_sr">Српски</string>
+    <string name="settings_language_it">Italiano</string>
+
+    <string name="settings_broadcast">Trasmissione</string>
+    <string name="settings_broadcast_start_bip">Segnale di inizio trasmissione</string>
+    <string name="settings_broadcast_start_bip_summary">Riproduci un breve segnale acustico per chi ascolta quando inizi a parlare</string>
+
+    <string name="settings_hands_free">Vivavoce e comandi rapidi</string>
+    <string name="settings_floating">Pulsante PTT flottante</string>
+    <string name="settings_hardware_buttons">Tasti del volume e pulsante delle cuffie</string>
+    <string name="settings_hardware_buttons_summary">Tieni premuto un tasto del volume (con l’app aperta) o il pulsante delle cuffie per parlare; rilascia per terminare</string>
+    <string name="settings_floating_summary">Mostra un pulsante PTT spostabile sopra le altre app</string>
+    <string name="settings_grant_overlay">Consenti la visualizzazione sopra altre app</string>
+    <string name="settings_overlay_required">È necessaria l’autorizzazione per mostrare il pulsante flottante</string>
+    <string name="settings_host_server">Ospita il server su questo dispositivo</string>
+    <string name="settings_host_server_summary">Esegui il server qui, senza bisogno di un dispositivo separato. Gli altri utenti si collegano all’indirizzo IP di questo dispositivo sulla stessa rete Wi-Fi.</string>
+    <string name="settings_save">Salva e riconnetti</string>
+    <string name="settings_saved">Impostazioni salvate</string>
+
+    <string name="error_host_blank">Inserisci l’indirizzo del server</string>
+    <string name="error_host_invalid">Indirizzo non valido. Prova ad esempio relay.local:8000</string>
+    <string name="error_host_credentials">Rimuovi il nome utente dall’indirizzo e usa il token di accesso qui sotto</string>
+    <string name="error_port_invalid">La porta deve essere compresa tra 1 e 65535</string>
+    <string name="error_channel_invalid">Il canale deve essere compreso tra 1 e 99</string>
+    <string name="error_name_too_long">Il nome può contenere al massimo 32 caratteri</string>
+    <string name="error_fingerprint_invalid">Un’impronta SHA-256 è composta da 64 caratteri esadecimali, con o senza due punti</string>
+    <string name="error_token_too_long">Il token può contenere al massimo 128 caratteri</string>
+
+    <string name="permission_mic_required">Per parlare è necessario consentire l’accesso al microfono</string>
+    <string name="permission_grant">Consenti l’accesso al microfono</string>
+
+    <string name="history">Cronologia</string>
+    <string name="cd_history">Apri la cronologia dei messaggi</string>
+    <string name="history_empty">Qui vengono salvati i messaggi ricevuti mentre l’app era in background</string>
+    <string name="history_unknown_sender">Sconosciuto</string>
+    <string name="cd_play_record">Riproduci messaggio</string>
+    <string name="cd_stop_record">Interrompi la riproduzione</string>
+    <string name="cd_delete_record">Elimina messaggio</string>
+</resources>

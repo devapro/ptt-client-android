@@ -7,7 +7,7 @@ package com.github.devapro.pttdroid.data.settings
  * it gets handed to someone who does not read the language the phone owner set up — a guest, a
  * kid, a coworker borrowing a channel for the afternoon. Forcing a language per-app lets that
  * person read "Talk"/"Listening" without touching the device's own locale. The app ships only
- * English, Russian and Serbian, so a system locale that matches none of them already falls back
+ * English, Russian, Serbian and Italian, so a system locale that matches none of them already falls back
  * to English; [SYSTEM] simply defers to that instead of overriding it.
  */
 enum class LanguageMode(val tag: String?) {
@@ -15,6 +15,7 @@ enum class LanguageMode(val tag: String?) {
     ENGLISH(tag = "en"),
     RUSSIAN(tag = "ru"),
     SERBIAN(tag = "sr"),
+    ITALIAN(tag = "it"),
     ;
 
     companion object {
