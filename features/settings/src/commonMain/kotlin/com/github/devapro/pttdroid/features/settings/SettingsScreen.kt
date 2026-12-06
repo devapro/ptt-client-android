@@ -34,6 +34,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -254,6 +256,8 @@ private fun SettingsScreenContent(
                 broadcastStartBipEnabled = form.broadcastStartBipEnabled,
                 onAction = onAction,
             )
+
+            ReceiveAudioSection(form, onAction)
 
             AppearanceSection(
                 themeMode = form.themeMode,
@@ -486,6 +490,22 @@ private fun IdentitySection(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+private fun ReceiveAudioSection(form: SettingsFormState, onAction: (SettingsAction) -> Unit) {
+    fun edit(value: SettingsEdit) = onAction(SettingsAction.EditSettings(value))
+    SectionCard(title = stringResource(Res.string.rx_audio_title)) {
+        ToggleRow(stringResource(Res.string.rx_agc), stringResource(Res.string.rx_agc_summary),
+            form.rxAgcEnabled, { edit(SettingsEdit.RxAgc(it)) })
+        if (form.rxAgcEnabled) {
+            Text(stringResource(Res.string.rx_gain, form.rxMaxGainDb))
+            Slider(value = form.rxMaxGainDb.toFloat(), onValueChange = { edit(SettingsEdit.RxGain(it.roundToInt())) },
+                valueRange = 6f..30f, steps = 7)
+            ToggleRow(stringResource(Res.string.rx_gate), stringResource(Res.string.rx_gate_summary),
+                form.rxNoiseGate, { edit(SettingsEdit.RxNoiseGate(it)) })
+        }
     }
 }
 

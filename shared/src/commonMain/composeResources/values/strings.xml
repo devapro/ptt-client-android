@@ -145,4 +145,10 @@
     <string name="cd_play_record">Play message</string>
     <string name="cd_stop_record">Stop playback</string>
     <string name="cd_delete_record">Delete message</string>
+    <string name="rx_audio_title">Incoming audio optimization</string>
+    <string name="rx_agc">Maximize volume (AGC)</string>
+    <string name="rx_agc_summary">Automatically boosts quiet voices, compresses loud peaks and limits clipping.</string>
+    <string name="rx_gain">Maximum gain: +%1$d dB</string>
+    <string name="rx_gate">Noise gate</string>
+    <string name="rx_gate_summary">Avoid boosting background noise in quiet pauses.</string>
 </resources>
