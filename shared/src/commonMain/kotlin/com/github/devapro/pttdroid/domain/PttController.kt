@@ -2,6 +2,7 @@ package com.github.devapro.pttdroid.domain
 
 import com.github.devapro.pttdroid.PttLog
 import com.github.devapro.pttdroid.audio.AudioConfig
+import com.github.devapro.pttdroid.audio.EnhancingVoicePlayer
 import com.github.devapro.pttdroid.audio.VoicePlayerContract
 import com.github.devapro.pttdroid.audio.VoiceRecorderContract
 import com.github.devapro.pttdroid.data.settings.AppSettings
@@ -212,6 +213,7 @@ class PttController(
             // them across its own prepare()/release(), but it is constructed with the defaults
             // and never sees DataStore itself, so this is where a restored preference reaches
             // it — before `welcome` can prepare the track, let alone before any audio arrives.
+            (player as? EnhancingVoicePlayer)?.configure(settings)
             player.setOutput(settings.audioOutput)
             player.setVolume(AppSettings.clampVolume(settings.playbackVolume))
             _state.update {

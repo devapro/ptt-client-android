@@ -49,6 +49,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             playbackVolume = AppSettings.clampVolume(
                 prefs[KEY_PLAYBACK_VOLUME] ?: AppSettings.DEFAULT_PLAYBACK_VOLUME,
             ),
+            rxAgcEnabled = prefs[KEY_RX_AGC] ?: true,
+            rxMaxGainDb = (prefs[KEY_RX_GAIN] ?: 24).coerceIn(6, 30),
+            rxNoiseGate = prefs[KEY_RX_GATE] ?: true,
             floatingButtonX = prefs[KEY_FLOATING_X] ?: 0,
             floatingButtonY = prefs[KEY_FLOATING_Y] ?: 300,
         )
@@ -126,6 +129,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        val KEY_RX_AGC = booleanPreferencesKey("rx_agc_enabled")
+        val KEY_RX_GAIN = intPreferencesKey("rx_max_gain_db")
+        val KEY_RX_GATE = booleanPreferencesKey("rx_noise_gate")
         val KEY_SERVER_MODE = stringPreferencesKey("server_mode")
         val KEY_HOST = stringPreferencesKey("server_host")
         val KEY_PORT = intPreferencesKey("server_port")

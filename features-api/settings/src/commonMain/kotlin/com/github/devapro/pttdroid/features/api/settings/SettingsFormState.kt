@@ -38,6 +38,9 @@ data class SettingsFormState(
     val fingerprint: String,
     val accessToken: String,
     val accessTokenVisible: Boolean = false,
+    val rxAgcEnabled: Boolean = stored.rxAgcEnabled,
+    val rxMaxGainDb: Int = stored.rxMaxGainDb,
+    val rxNoiseGate: Boolean = stored.rxNoiseGate,
 ) {
     private val parsedAddress: ServerAddress get() = ServerAddress.parse(address)
     private val typedAddress: ServerAddress.Valid? get() = parsedAddress as? ServerAddress.Valid
@@ -78,10 +81,16 @@ data class SettingsFormState(
         useTls = secure,
         certificateSha256 = CertificatePin.normalize(fingerprint),
         accessToken = accessToken.trim(),
+        rxAgcEnabled = rxAgcEnabled,
+        rxMaxGainDb = rxMaxGainDb,
+        rxNoiseGate = rxNoiseGate,
     )
 
     /** Applies one field change. The single point [EditSettingsReducer] delegates to. */
     fun apply(edit: SettingsEdit): SettingsFormState = when (edit) {
+        is SettingsEdit.RxAgc -> copy(rxAgcEnabled = edit.enabled)
+        is SettingsEdit.RxGain -> copy(rxMaxGainDb = edit.db.coerceIn(6, 30))
+        is SettingsEdit.RxNoiseGate -> copy(rxNoiseGate = edit.enabled)
         // Back on Default, the scheme returns to what the build ships: an "Encrypted connection"
         // switch left off under a custom relay would otherwise dial ws:// at the default's port.
         is SettingsEdit.Mode -> copy(

@@ -2,6 +2,7 @@ package com.github.devapro.pttdroid.di
 
 import com.github.devapro.pttdroid.CoroutineContextProvider
 import com.github.devapro.pttdroid.audio.VoicePlayerContract
+import com.github.devapro.pttdroid.audio.EnhancingVoicePlayer
 import com.github.devapro.pttdroid.audio.VoiceRecorderContract
 import com.github.devapro.pttdroid.data.settings.SettingsRepository
 import com.github.devapro.pttdroid.domain.PttController
@@ -84,6 +85,7 @@ private fun Module.dataDi() {
 
 private fun Module.domainDi() {
     single { KtorPttConnection() } bind PttConnection::class
+    single { EnhancingVoicePlayer(get<VoicePlayerContract>()) }
     single {
         BackgroundRecordCapture(
             store = get(),
@@ -94,7 +96,7 @@ private fun Module.domainDi() {
     }
     single {
         HistoryPlayback(
-            player = get<VoicePlayerContract>(),
+            player = get<EnhancingVoicePlayer>(),
             store = get(),
             scope = get(SESSION_SCOPE),
         )
@@ -104,7 +106,7 @@ private fun Module.domainDi() {
         PttController(
             connection = get(),
             recorder = get<VoiceRecorderContract>(),
-            player = get<VoicePlayerContract>(),
+            player = get<EnhancingVoicePlayer>(),
             settingsProvider = { settingsRepository.settings.first() },
             channelPersister = { channel -> settingsRepository.setChannel(channel) },
             scope = get(SESSION_SCOPE),
