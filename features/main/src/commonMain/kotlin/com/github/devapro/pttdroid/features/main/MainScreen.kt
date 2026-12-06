@@ -89,6 +89,8 @@ fun MainScreen(
     audioOutput: AudioOutput = AudioOutput.DEFAULT,
     playbackVolume: Float = AppSettings.DEFAULT_PLAYBACK_VOLUME,
     canRouteAudioOutput: Boolean = com.github.devapro.pttdroid.domain.canRouteAudioOutput,
+    childMode: Boolean = false,
+    onToggleChildMode: (() -> Unit)? = null,
 ) {
     val ptt = state.ptt
     val status = PttUiStatus.of(ptt)
@@ -105,6 +107,15 @@ fun MainScreen(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
                 actions = {
+                    if (onToggleChildMode != null) {
+                        IconButton(onClick = onToggleChildMode) {
+                            Icon(
+                                painter = painterResource(if (childMode) Res.drawable.ic_family_locked else Res.drawable.ic_family_unlocked),
+                                contentDescription = stringResource(if (childMode) Res.string.family_unlock else Res.string.family_lock),
+                            )
+                        }
+                    }
+                    if (!childMode) {
                     // Left of Settings, which it competes with for attention only when a
                     // record actually arrived: the badge is the whole cue — no notification.
                     BadgedBox(
@@ -127,6 +138,7 @@ fun MainScreen(
                             contentDescription = stringResource(Res.string.cd_settings),
                         )
                     }
+                    }
                 },
             )
         },
@@ -141,7 +153,25 @@ fun MainScreen(
             val availableWidth = maxWidth
             val availableHeight = maxHeight
 
-            if (availableWidth > availableHeight) {
+            if (childMode) {
+                Column(
+                    modifier = Modifier.fillMaxSize().widthIn(max = READOUT_MAX_WIDTH).align(Alignment.TopCenter),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Header(status, ptt, endpoint, onAction, childMode = true)
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(Res.string.main_channel_number, ptt.channel),
+                        style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(18.dp))
+                    TalkControl(
+                        status = status, enabled = canPress,
+                        diameter = minOf(discDiameter(availableWidth * 0.65f, availableHeight * 0.50f), 240.dp),
+                        micPermissionGranted = state.micPermissionGranted,
+                        isTransmitting = ptt.isTransmitting, onAction = onAction,
+                    )
+                }
+            } else if (availableWidth > availableHeight) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -233,6 +263,7 @@ private fun Header(
     endpoint: String,
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
+    childMode: Boolean = false,
 ) {
     // Capped, not stretched: on a tablet a full-width status card is a metre of empty surface
     // with two words in the corner.
@@ -250,6 +281,7 @@ private fun Header(
         endpoint = endpoint,
         onConnect = { onAction(MainAction.InitConnection) },
         onDisconnect = { onAction(MainAction.Disconnect) },
+        showConnectionControl = !childMode,
     )
     }
 }

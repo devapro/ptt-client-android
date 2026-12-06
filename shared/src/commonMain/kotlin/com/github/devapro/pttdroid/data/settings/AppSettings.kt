@@ -52,6 +52,8 @@ data class AppSettings(
     val playbackVolume: Float = DEFAULT_PLAYBACK_VOLUME,
     val floatingButtonX: Int = 0,
     val floatingButtonY: Int = 300,
+    val familyPinVerifier: String = "",
+    val childMode: Boolean = false,
 ) {
     val serverHost: String get() = if (serverMode.isCustom) customHost.trim() else DEFAULT_HOST
 

@@ -53,6 +53,7 @@ class MainScreenTest {
         audioOutput: AudioOutput = AudioOutput.SPEAKER,
         playbackVolume: Float = 1f,
         canRouteAudioOutput: Boolean = true,
+        childMode: Boolean = false,
     ) {
         rule.setContent {
             PTTdroidTheme(darkTheme = true) {
@@ -70,12 +71,27 @@ class MainScreenTest {
                     // Android, where it is true, but the assertions below are about the control
                     // and not about which platform is hosting it.
                     canRouteAudioOutput = canRouteAudioOutput,
+                    childMode = childMode,
+                    onToggleChildMode = {},
                 )
             }
         }
     }
 
     private fun string(resource: StringResource) = runBlocking { getString(resource) }
+
+    @Test
+    fun child_mode_hides_all_adult_controls() {
+        show(MainState(ptt = connected, micPermissionGranted = true), childMode = true)
+        rule.onNodeWithContentDescription(string(Res.string.family_unlock)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(string(Res.string.cd_settings)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(string(Res.string.cd_history)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(string(Res.string.cd_channel_up)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(string(Res.string.cd_channel_down)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(string(Res.string.cd_audio_volume)).assertDoesNotExist()
+        rule.onNodeWithText(string(Res.string.main_disconnect)).assertDoesNotExist()
+        rule.onNodeWithText(string(Res.string.ptt_hold_to_talk)).assertIsDisplayed()
+    }
 
     @Test
     fun a_clear_channel_reports_ready_and_counts_the_radios() {

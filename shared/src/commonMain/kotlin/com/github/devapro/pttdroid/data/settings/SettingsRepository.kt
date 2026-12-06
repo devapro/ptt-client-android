@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 /**
  * Settings backed by DataStore, replacing the old `PrefManager` wrapper over the deprecated
@@ -49,6 +50,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             playbackVolume = AppSettings.clampVolume(
                 prefs[KEY_PLAYBACK_VOLUME] ?: AppSettings.DEFAULT_PLAYBACK_VOLUME,
             ),
+            familyPinVerifier = prefs[KEY_FAMILY_PIN].orEmpty(),
+            childMode = prefs[KEY_CHILD_MODE] ?: false,
             floatingButtonX = prefs[KEY_FLOATING_X] ?: 0,
             floatingButtonY = prefs[KEY_FLOATING_Y] ?: 300,
         )
@@ -84,6 +87,39 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         // fingerprint happened to be pasted.
         prefs[KEY_CERT_SHA256] = CertificatePin.normalize(settings.certificateSha256)
         prefs[KEY_ACCESS_TOKEN] = settings.accessToken.trim().take(AppSettings.MAX_TOKEN_LENGTH)
+    }
+
+    /** Set up the family profile in a single transaction. */
+    suspend fun completeFamilySetup(name: String, pin: String, child: Boolean) {
+        val cleanName = name.trim()
+        require(cleanName.isNotEmpty() && cleanName.length <= AppSettings.MAX_NAME_LENGTH)
+        val verifier = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { FamilyPin.create(pin) }
+        edit { prefs ->
+            if (!prefs[KEY_FAMILY_PIN].isNullOrEmpty()) return@edit
+            prefs[KEY_NAME] = cleanName
+            prefs[KEY_FAMILY_PIN] = verifier
+            prefs[KEY_CHILD_MODE] = child
+            // Retain the configured relay, token, TLS pin, channel and hosting preferences.
+            if (child) {
+                prefs[KEY_AUDIO_OUTPUT] = AudioOutput.SPEAKER.name
+                prefs[KEY_PLAYBACK_VOLUME] = 1f
+            }
+        }
+    }
+
+    suspend fun enableChildMode() = edit { prefs ->
+        if (!prefs[KEY_FAMILY_PIN].isNullOrEmpty()) {
+            prefs[KEY_CHILD_MODE] = true
+            prefs[KEY_AUDIO_OUTPUT] = AudioOutput.SPEAKER.name
+            prefs[KEY_PLAYBACK_VOLUME] = 1f
+        }
+    }
+
+    suspend fun unlockChildMode(pin: String): Boolean {
+        val verifier = settings.first().familyPinVerifier
+        if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { FamilyPin.verify(pin, verifier) }) return false
+        edit { prefs -> prefs[KEY_CHILD_MODE] = false }
+        return true
     }
 
     suspend fun setChannel(channel: Int) = edit { prefs ->
@@ -126,6 +162,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        val KEY_FAMILY_PIN = stringPreferencesKey("family_pin_verifier")
+        val KEY_CHILD_MODE = booleanPreferencesKey("child_mode_enabled")
         val KEY_SERVER_MODE = stringPreferencesKey("server_mode")
         val KEY_HOST = stringPreferencesKey("server_host")
         val KEY_PORT = intPreferencesKey("server_port")

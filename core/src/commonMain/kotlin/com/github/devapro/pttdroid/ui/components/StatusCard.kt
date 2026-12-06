@@ -52,6 +52,7 @@ fun StatusCard(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
+    showConnectionControl: Boolean = true,
 ) {
     val title = when {
         status == PttUiStatus.RECEIVING && !holderName.isNullOrBlank() ->
@@ -95,11 +96,11 @@ fun StatusCard(
                 )
             }
 
-            if (status == PttUiStatus.OFFLINE) {
+            if (showConnectionControl && status == PttUiStatus.OFFLINE) {
                 TextButton(onClick = onConnect) {
                     Text(stringResource(Res.string.main_connect))
                 }
-            } else {
+            } else if (showConnectionControl) {
                 TextButton(onClick = onDisconnect) {
                     Text(stringResource(Res.string.main_disconnect))
                 }

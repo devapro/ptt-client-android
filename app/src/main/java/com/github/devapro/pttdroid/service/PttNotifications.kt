@@ -48,7 +48,7 @@ object PttNotifications {
         manager.createNotificationChannel(channel)
     }
 
-    suspend fun build(context: Context, state: PttState): Notification {
+    suspend fun build(context: Context, state: PttState, childMode: Boolean = false): Notification {
         val openApp = PendingIntent.getActivity(
             context,
             0,
@@ -99,7 +99,7 @@ object PttNotifications {
                 PttServiceCommands.pendingIntent(context, PttServiceCommands.ACTION_TOGGLE_TALK),
             )
         }
-        builder.addAction(
+        if (!childMode) builder.addAction(
             0,
             getString(Res.string.action_stop_service),
             PttServiceCommands.pendingIntent(context, PttServiceCommands.ACTION_STOP),
