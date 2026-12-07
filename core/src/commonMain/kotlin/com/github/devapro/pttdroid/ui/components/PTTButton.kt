@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +33,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -124,6 +128,16 @@ fun PTTButton(
     val stateLabel = stringResource(status.labelRes)
     val toggleLabel = stringResource(Res.string.cd_ptt_toggle)
 
+    // The visible disc occupies 84% of the control. Reserve room for its rim and
+    // measure the translated caption at the current font scale before drawing it.
+    val captionWidth = diameter * 0.70f
+    val captionStyle = MaterialTheme.typography.displayMedium.copy(fontSize = (diameter.value * 0.125f).sp)
+    val measurer = rememberTextMeasurer()
+    val widthPx = with(LocalDensity.current) { captionWidth.toPx() }
+    val measured = measurer.measure(AnnotatedString(caption), style = captionStyle, softWrap = false, maxLines = 1).size.width
+    val fit = (widthPx / measured.coerceAtLeast(1)).coerceAtMost(1f)
+    val fittedStyle = if (fit < 1f) captionStyle.copy(fontSize = captionStyle.fontSize * (fit * 0.96f), letterSpacing = 0.sp) else captionStyle
+
     val depth by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
         animationSpec = tween(durationMillis = 90),
@@ -212,9 +226,10 @@ fun PTTButton(
                 text = caption,
                 textAlign = TextAlign.Center,
                 color = contentColor,
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontSize = (diameter.value * 0.125f).sp,
-                ),
+                modifier = Modifier.width(captionWidth),
+                maxLines = 1,
+                softWrap = false,
+                style = fittedStyle,
             )
         }
     }

@@ -8,6 +8,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,6 +70,17 @@ fun StatusCard(
         else -> pluralStringResource(Res.plurals.peers_online, peers, peers)
     }
 
+    val connectLabel = stringResource(Res.string.main_connect)
+    val disconnectLabel = stringResource(Res.string.main_disconnect)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val buttonStyle = MaterialTheme.typography.labelLarge
+    val buttonWidth = with(density) {
+        listOf(connectLabel, disconnectLabel).maxOf {
+            measurer.measure(AnnotatedString(it), style = buttonStyle, softWrap = false, maxLines = 1).size.width
+        }.toDp()
+    } + 16.dp
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -73,19 +89,20 @@ fun StatusCard(
         Row(
             modifier = Modifier.padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             StatusDot(status)
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    // Two lines: "<name> is talking" beside Disconnect does not fit on one.
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val style = MaterialTheme.typography.titleLarge
+                    val widthPx = with(density) { maxWidth.toPx() }
+                    val measured = measurer.measure(AnnotatedString(title), style = style, softWrap = false, maxLines = 1).size.width
+                    val scale = (widthPx / measured.coerceAtLeast(1)).coerceIn(0.75f, 1f)
+                    Text(title, style = style.copy(fontSize = style.fontSize * scale),
+                        color = MaterialTheme.colorScheme.onSurface, minLines = 2, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -96,12 +113,12 @@ fun StatusCard(
             }
 
             if (status == PttUiStatus.OFFLINE) {
-                TextButton(onClick = onConnect) {
-                    Text(stringResource(Res.string.main_connect))
+                TextButton(onClick = onConnect, modifier = Modifier.width(buttonWidth.coerceIn(64.dp, 120.dp)), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) {
+                    Text(connectLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                TextButton(onClick = onDisconnect) {
-                    Text(stringResource(Res.string.main_disconnect))
+                TextButton(onClick = onDisconnect, modifier = Modifier.width(buttonWidth.coerceIn(64.dp, 120.dp)), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) {
+                    Text(disconnectLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
