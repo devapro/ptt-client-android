@@ -1,6 +1,9 @@
 package com.github.devapro.pttdroid.features.main
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.github.devapro.pttdroid.domain.MultiRxCoordinator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -47,7 +50,11 @@ class MainScreenFactoryImpl : MainScreenFactory {
 
         rememberPttUiEvents(viewModel.event, effects)
 
+        val rx = koinInject<MultiRxCoordinator>()
+        val rxState by rx.state.collectAsState()
+        val scope = rememberCoroutineScope()
         MainScreen(
+            multiRxPanel = { MultiRxPanel(state.ptt.channel, settings.rxChannels, rxState) { channels -> scope.launch { settingsRepository.setRxChannels(channels) } } },
             state = state,
             endpoint = "${settings.serverHost}:${settings.serverPort}",
             snackbarHostState = effects.snackbarHostState,

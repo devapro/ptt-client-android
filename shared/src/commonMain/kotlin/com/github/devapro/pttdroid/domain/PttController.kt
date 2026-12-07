@@ -55,6 +55,8 @@ class PttController(
     private val historyCapture: BackgroundRecordCapture,
     /** Replays saved records through [player]. See `history/HistoryPlayback`. */
     private val historyPlayback: HistoryPlayback,
+    private val settingsChanges: kotlinx.coroutines.flow.Flow<AppSettings>? = null,
+    private val multiRx: MultiRxCoordinator? = null,
 ) {
     private val _state = MutableStateFlow(PttState())
     val state: StateFlow<PttState> = _state.asStateFlow()
@@ -92,17 +94,21 @@ class PttController(
 
     fun start() {
         if (sessionJob?.isActive == true) return
+        if (settingsChanges != null) multiRx?.start(settingsChanges, canPlay = { !_state.value.isTransmitting && !_state.value.isRequestingFloor && !historyPlayback.isPlaying }, onIncoming = { stopHistoryPlayback() })
         eventJob = eventJob ?: scope.launch { observeEvents() }
         sessionJob = scope.launch { runSessionLoop() }
     }
 
-    fun stop() {
+    fun stop() = stopSession(false)
+
+    private fun stopSession(preserveRx: Boolean) {
+        if (preserveRx) scope.launch { multiRx?.finishPrimary(_state.value.channel) } else multiRx?.stop()
         sessionJob?.cancel()
         sessionJob = null
         stopKeepalive()
         stopTransmit()
         scope.launch { connection.disconnect() }
-        player.release()
+        if (!preserveRx) player.release()
         _state.update {
             it.copy(
                 status = ConnectionStatus.Disconnected,
@@ -119,9 +125,11 @@ class PttController(
     fun setChannel(channel: Int) {
         val clamped = AppSettings.clampChannel(channel)
         scope.launch {
+            stopSession(true)
             channelPersister(clamped)
             _state.update { it.copy(channel = clamped) }
-            restart()
+            reconnectPolicy.reset()
+            start()
         }
     }
 
@@ -160,6 +168,8 @@ class PttController(
             // silently here, leaving `isRequestingFloor` set with no request outstanding — the
             // UI sat waiting and retries were blocked until the next disconnect or a gesture
             // release. Roll the optimistic flag back on failure instead.
+            multiRx?.pauseForTalk()
+            if (!_state.value.isRequestingFloor) return@launch
             if (!connection.send(TalkRequest)) {
                 stopTransmit()
                 _state.update { it.copy(isRequestingFloor = false, isTransmitting = false) }
@@ -195,7 +205,7 @@ class PttController(
      */
     fun playHistory(record: VoiceRecord) {
         val current = _state.value
-        if (current.isTransmitting || current.isRequestingFloor || current.isFloorHeldByOther) return
+        if (current.isTransmitting || current.isRequestingFloor || current.isFloorHeldByOther || multiRx?.state?.value?.busy == true) return
         historyPlayback.play(record)
     }
 
@@ -244,7 +254,8 @@ class PttController(
                 is ConnectionEvent.Disconnected -> {
                     stopKeepalive()
                     stopTransmit()
-                    player.release()
+                    multiRx?.finishPrimary(_state.value.channel)
+                    if (multiRx?.state?.value?.enabled != true) player.release()
                     historyCapture.onSessionClosed()
                     stopHistoryPlayback()
                     _state.update {
@@ -264,8 +275,10 @@ class PttController(
                     // Live audio owns the speaker: a history replay standing in the way is
                     // silenced rather than ducked, and the rest of the transmission is heard.
                     stopHistoryPlayback()
-                    historyCapture.onAudioFrame(event.pcm)
-                    player.play(event.pcm)
+                    if (multiRx?.primaryAudio(_state.value.channel, event.pcm) != true) {
+                        historyCapture.onAudioFrame(event.pcm)
+                        player.play(event.pcm)
+                    }
                 }
 
                 is ConnectionEvent.Control -> {
@@ -342,7 +355,7 @@ class PttController(
         restart()
     }
 
-    private fun handleControl(message: com.github.devapro.pttdroid.network.protocol.ServerMessage) {
+    private suspend fun handleControl(message: com.github.devapro.pttdroid.network.protocol.ServerMessage) {
         when (message) {
             is Welcome -> {
                 clientId = message.clientId
@@ -393,13 +406,13 @@ class PttController(
         }
     }
 
-    private fun handleFloor(floor: Floor) {
+    private suspend fun handleFloor(floor: Floor) {
         val heldByUs = floor.isSelf
         val heldBySomeone = floor.holderId != null
 
         // The capture reads the same messages the state machine does — it is a second observer of
         // the floor, not a participant in granting it.
-        historyCapture.onFloor(floor.holderId, floor.holderName, heldByUs)
+        if (multiRx?.primaryFloor(_state.value.channel, floor) != true) historyCapture.onFloor(floor.holderId, floor.holderName, heldByUs)
 
         if (heldByUs && _state.value.isRequestingFloor) {
             // Taking the floor is also "answering" for the history's purposes: messages the user
