@@ -84,6 +84,7 @@ private fun Module.dataDi() {
 
 private fun Module.domainDi() {
     single { KtorPttConnection() } bind PttConnection::class
+    single { com.github.devapro.pttdroid.network.ChannelDirectoryClient() }
     single {
         BackgroundRecordCapture(
             store = get(),
@@ -110,6 +111,7 @@ private fun Module.domainDi() {
             scope = get(SESSION_SCOPE),
             historyCapture = get(),
             historyPlayback = get(),
+            channelDirectory = get(),
         )
     }
 }

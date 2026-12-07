@@ -2,6 +2,9 @@ package com.github.devapro.pttdroid.network
 
 import com.github.devapro.pttdroid.PttLog
 import com.github.devapro.pttdroid.network.protocol.ClientMessage
+import com.github.devapro.pttdroid.network.protocol.ProtocolError
+import com.github.devapro.pttdroid.network.protocol.Welcome
+import com.github.devapro.pttdroid.network.protocol.ServerMessage
 import com.github.devapro.pttdroid.network.protocol.decodeServerMessage
 import com.github.devapro.pttdroid.network.protocol.encode
 import io.ktor.client.HttpClient
@@ -58,12 +61,15 @@ class KtorPttConnection : PttConnection {
     override suspend fun connect(endpoint: PttEndpoint) {
         val http = try {
             clientFor(endpoint)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             PttLog.w(e) { "Could not build the TLS client" }
             _events.emit(ConnectionEvent.Disconnected(reason = e.message, cause = e))
             return
         }
 
+        var denied: String? = null
         try {
             http.webSocket(
                 urlString = endpoint.url,
@@ -71,30 +77,43 @@ class KtorPttConnection : PttConnection {
                     if (endpoint.accessToken.isNotEmpty()) {
                         header(PttEndpoint.TOKEN_HEADER, endpoint.accessToken)
                     }
+                    if (endpoint.isSecure && endpoint.channelPin.isNotEmpty()) header("X-PTT-Channel-Pin", endpoint.channelPin)
                 },
             ) {
                 sessionLock.withLock { session = this }
-                _events.emit(ConnectionEvent.Connected)
+                var welcomed = false
                 try {
                     for (frame in incoming) {
                         when (frame) {
-                            is Frame.Binary -> _events.emit(ConnectionEvent.Audio(frame.readBytes()))
-                            is Frame.Text -> emitControl(frame.readText())
+                            is Frame.Binary -> if (welcomed) _events.emit(ConnectionEvent.Audio(frame.readBytes())) else Unit
+                            is Frame.Text -> {
+                                val message = parseControl(frame.readText()) ?: continue
+                                if (message is ProtocolError && (message.code.startsWith("channel_pin_") || message.code == "channel_disabled")) {
+                                    denied = message.code
+                                }
+                                if (message is Welcome && !welcomed) { welcomed = true; _events.emit(ConnectionEvent.Connected) }
+                                _events.emit(ConnectionEvent.Control(message))
+                            }
                             else -> Unit
                         }
                     }
                 } finally {
-                    clearSession()
+                    clearSession(this)
                 }
             }
-            _events.emit(ConnectionEvent.Disconnected(reason = "closed"))
+            _events.emit(ConnectionEvent.Disconnected(reason = denied ?: "closed"))
+            denied?.let { throw ChannelAccessException(it) }
+        } catch (e: ChannelAccessException) {
+            throw e
         } catch (e: CancellationException) {
-            clearSession()
             throw e
         } catch (e: Exception) {
             // The old client logged errors and did nothing — the reconnect call was commented
             // out — so a refused connection never recovered. Surface it instead.
-            clearSession()
+            denied?.let {
+                _events.emit(ConnectionEvent.Disconnected(reason = it))
+                throw ChannelAccessException(it)
+            }
             PttLog.w(e) { "WebSocket connect failed" }
             _events.emit(ConnectionEvent.Disconnected(reason = describe(e), cause = e))
         }
@@ -108,8 +127,9 @@ class KtorPttConnection : PttConnection {
      * [NonCancellable] the reference would survive its own socket, and the next [sendAudio]
      * would write into a dead one instead of reporting that there is nowhere to write.
      */
-    private suspend fun clearSession() = withContext(NonCancellable) {
-        sessionLock.withLock { session = null }
+    private suspend fun clearSession(expected: DefaultClientWebSocketSession) = withContext(NonCancellable) {
+        // A previous connection's finally may run after a new socket has been installed.
+        sessionLock.withLock { if (session === expected) session = null }
     }
 
     /**
@@ -140,14 +160,14 @@ class KtorPttConnection : PttConnection {
         created
     }
 
-    private suspend fun emitControl(text: String) {
+    private fun parseControl(text: String): ServerMessage? {
         val message = try {
             decodeServerMessage(text)
         } catch (e: SerializationException) {
             PttLog.w(e) { "Unparseable control message: ${text.take(200)}" }
-            return
+            return null
         }
-        _events.emit(ConnectionEvent.Control(message))
+        return message
     }
 
     override suspend fun disconnect() {
