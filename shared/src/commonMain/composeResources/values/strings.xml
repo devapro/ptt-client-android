@@ -145,4 +145,6 @@
     <string name="cd_play_record">Play message</string>
     <string name="cd_stop_record">Stop playback</string>
     <string name="cd_delete_record">Delete message</string>
+    <string name="feedback_title">Acoustic feedback suppression</string>
+    <string name="feedback_summary">Reduce persistent whistles in incoming live audio. Manual PTT is unaffected.</string>
 </resources>
