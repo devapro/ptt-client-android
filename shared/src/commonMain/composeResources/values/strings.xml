@@ -145,4 +145,26 @@
     <string name="cd_play_record">Play message</string>
     <string name="cd_stop_record">Stop playback</string>
     <string name="cd_delete_record">Delete message</string>
+    <string name="channel_disabled">Channel disabled by administrator</string>
+    <string name="channel_enter_pin">Enter channel PIN</string>
+    <string name="channel_pin_invalid">Incorrect channel PIN</string>
+    <string name="channel_rate_limited">Too many attempts. Wait 60 seconds.</string>
+    <string name="channel_remember_pin">Remember PIN securely</string>
+    <string name="channel_vault_note">Android Keystore or Linux Secret Service. If unavailable, PIN is kept only until the app closes.</string>
+    <string name="channel_save_failed">Could not save PIN</string>
+    <string name="channel_join">Join</string>
+    <string name="channel_admin">Server administration</string>
+    <string name="channel_admin_open">Manage channels and PINs</string>
+    <string name="channel_admin_hint">Changes are global. Blank PIN with no edit keeps the old PIN; use Remove to make a channel unprotected.</string>
+    <string name="channel_admin_password">Administrative PIN (6 digits)</string>
+    <string name="channel_name">Channel name</string>
+    <string name="channel_enabled">Active</string>
+    <string name="channel_pin_set">Set (hidden)</string>
+    <string name="channel_pin_new">New PIN</string>
+    <string name="channel_pin_remove">Remove</string>
+    <string name="channel_reload">Reload</string>
+    <string name="channel_save">Save on server</string>
+    <string name="channel_admin_login">Sign in</string>
+    <string name="channel_pin_removal_pending">To be removed</string>
+    <string name="channel_cancel">Cancel</string>
 </resources>

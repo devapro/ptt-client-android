@@ -55,6 +55,7 @@ class PttController(
     private val historyCapture: BackgroundRecordCapture,
     /** Replays saved records through [player]. See `history/HistoryPlayback`. */
     private val historyPlayback: HistoryPlayback,
+    private val channelDirectory: com.github.devapro.pttdroid.network.ChannelDirectoryClient? = null,
 ) {
     private val _state = MutableStateFlow(PttState())
     val state: StateFlow<PttState> = _state.asStateFlow()
@@ -220,7 +221,14 @@ class PttController(
             PttLog.i { "Connecting to ${settings.displayUrl()} channel ${settings.channel}" }
 
             // Suspends until the socket closes, then falls through to backoff.
-            connection.connect(settings.endpoint())
+            val endpoint = channelDirectory?.endpoint(settings) ?: settings.endpoint()
+            val version = channelDirectory?.retry?.value ?: 0L
+            try { connection.connect(endpoint) } catch (e: com.github.devapro.pttdroid.network.ChannelAccessException) {
+                if (e.code == "channel_pin_invalid") channelDirectory?.reject(settings.channel, endpoint.channelPin)
+                _state.update { it.copy(lastError = e.code, status = ConnectionStatus.Disconnected) }
+                if (channelDirectory != null) channelDirectory.awaitRetry(version) else delay(60_000)
+                continue
+            }
 
             if (!scope.isActive) return
             val delayMs = reconnectPolicy.nextDelayMs()

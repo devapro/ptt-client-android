@@ -89,6 +89,7 @@ fun MainScreen(
     audioOutput: AudioOutput = AudioOutput.DEFAULT,
     playbackVolume: Float = AppSettings.DEFAULT_PLAYBACK_VOLUME,
     canRouteAudioOutput: Boolean = com.github.devapro.pttdroid.domain.canRouteAudioOutput,
+    channelControls: (@Composable () -> Unit)? = null,
 ) {
     val ptt = state.ptt
     val status = PttUiStatus.of(ptt)
@@ -105,6 +106,7 @@ fun MainScreen(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
                 actions = {
+                    channelControls?.invoke()
                     // Left of Settings, which it competes with for attention only when a
                     // record actually arrived: the badge is the whole cue — no notification.
                     BadgedBox(
