@@ -5,6 +5,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.github.devapro.pttdroid.domain.PttController
+import com.github.devapro.pttdroid.features.api.main.MainAction
 import com.github.devapro.pttdroid.data.settings.AppSettings
 import com.github.devapro.pttdroid.data.settings.SettingsRepository
 import com.github.devapro.pttdroid.features.api.history.HistoryScreen
@@ -47,7 +49,30 @@ class MainScreenFactoryImpl : MainScreenFactory {
 
         rememberPttUiEvents(viewModel.event, effects)
 
+        val controller = koinInject<PttController>()
+        LocalRadioKeyboardShortcuts.current?.Bind(
+            enabled = true,
+            onStep = { direction ->
+                val live = controller.state.value
+                if (!live.isTransmitting && !live.isRequestingFloor) {
+                    val target = live.channel + direction
+                    if (target in AppSettings.CHANNEL_RANGE) viewModel.onAction(MainAction.SetChannel(target))
+                }
+            },
+            onPress = {
+                val live = controller.state.value
+                if (state.micPermissionGranted && settings.pttToggle && (live.canTalk || live.isTransmitting || live.isRequestingFloor)) {
+                    controller.toggleTalk()
+                    false
+                } else if (state.micPermissionGranted && live.canTalk && !live.isTransmitting && !live.isRequestingFloor) {
+                    controller.requestTalk()
+                    true
+                } else false
+            },
+            onRelease = { controller.releaseTalk() },
+        )
         MainScreen(
+            pttToggle = settings.pttToggle,
             state = state,
             endpoint = "${settings.serverHost}:${settings.serverPort}",
             snackbarHostState = effects.snackbarHostState,

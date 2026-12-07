@@ -45,6 +45,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             useTls = prefs[KEY_USE_TLS] ?: AppSettings.DEFAULT_TLS,
             certificateSha256 = prefs[KEY_CERT_SHA256].orEmpty(),
             accessToken = prefs[KEY_ACCESS_TOKEN].orEmpty(),
+            pttToggle = prefs[KEY_PTT_TOGGLE] ?: false,
             audioOutput = AudioOutput.fromStorage(prefs[KEY_AUDIO_OUTPUT]),
             playbackVolume = AppSettings.clampVolume(
                 prefs[KEY_PLAYBACK_VOLUME] ?: AppSettings.DEFAULT_PLAYBACK_VOLUME,
@@ -84,6 +85,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         // fingerprint happened to be pasted.
         prefs[KEY_CERT_SHA256] = CertificatePin.normalize(settings.certificateSha256)
         prefs[KEY_ACCESS_TOKEN] = settings.accessToken.trim().take(AppSettings.MAX_TOKEN_LENGTH)
+        prefs[KEY_PTT_TOGGLE] = settings.pttToggle
     }
 
     suspend fun setChannel(channel: Int) = edit { prefs ->
@@ -126,6 +128,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        val KEY_PTT_TOGGLE = booleanPreferencesKey("ptt_toggle")
         val KEY_SERVER_MODE = stringPreferencesKey("server_mode")
         val KEY_HOST = stringPreferencesKey("server_host")
         val KEY_PORT = intPreferencesKey("server_port")

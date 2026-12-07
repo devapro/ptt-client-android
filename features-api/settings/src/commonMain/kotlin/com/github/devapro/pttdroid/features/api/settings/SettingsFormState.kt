@@ -38,6 +38,7 @@ data class SettingsFormState(
     val fingerprint: String,
     val accessToken: String,
     val accessTokenVisible: Boolean = false,
+    val pttToggle: Boolean = stored.pttToggle,
 ) {
     private val parsedAddress: ServerAddress get() = ServerAddress.parse(address)
     private val typedAddress: ServerAddress.Valid? get() = parsedAddress as? ServerAddress.Valid
@@ -78,10 +79,12 @@ data class SettingsFormState(
         useTls = secure,
         certificateSha256 = CertificatePin.normalize(fingerprint),
         accessToken = accessToken.trim(),
+        pttToggle = pttToggle,
     )
 
     /** Applies one field change. The single point [EditSettingsReducer] delegates to. */
     fun apply(edit: SettingsEdit): SettingsFormState = when (edit) {
+        is SettingsEdit.PttToggle -> copy(pttToggle = edit.enabled)
         // Back on Default, the scheme returns to what the build ships: an "Encrypted connection"
         // switch left off under a custom relay would otherwise dial ws:// at the default's port.
         is SettingsEdit.Mode -> copy(

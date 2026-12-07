@@ -18,6 +18,7 @@ import com.github.devapro.pttdroid.di.sharedDesktopModule
 import com.github.devapro.pttdroid.di.sharedModule
 import com.github.devapro.pttdroid.features.api.main.MainScreen
 import com.github.devapro.pttdroid.features.history.registerHistoryScreenDi
+import com.github.devapro.pttdroid.features.main.LocalRadioKeyboardShortcuts
 import com.github.devapro.pttdroid.features.main.MainViewModel
 import com.github.devapro.pttdroid.features.main.registerMainScreenDi
 import com.github.devapro.pttdroid.features.settings.registerSettingsScreenDi
@@ -70,6 +71,7 @@ fun main() {
             // the view models front the session, and `key(language)` must not rebuild them.
             val mainViewModel = koinInject<MainViewModel>()
             val settingsRepository = koinInject<SettingsRepository>()
+            val radioKeyboard = remember(window) { DesktopRadioKeyboardShortcuts(window) }
 
             val settings by settingsRepository.settings.collectAsState(initial = AppSettings())
             val snackbarHostState = remember { SnackbarHostState() }
@@ -95,7 +97,7 @@ fun main() {
                     // (Voyager's BackHandler actual is a no-op on JVM), so the in-screen arrows
                     // remain the only route out of Settings/History here — behaviour identical to
                     // the pre-Voyager router on this platform.
-                    CompositionLocalProvider(LocalPttUiEffects provides effects) {
+                    CompositionLocalProvider(LocalPttUiEffects provides effects, LocalRadioKeyboardShortcuts provides radioKeyboard) {
                         Navigator(MainScreen)
                     }
                 }

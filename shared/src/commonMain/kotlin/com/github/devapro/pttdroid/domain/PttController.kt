@@ -176,7 +176,7 @@ class PttController(
     }
 
     fun toggleTalk() {
-        if (_state.value.isTransmitting) releaseTalk() else requestTalk()
+        if (_state.value.isTransmitting || _state.value.isRequestingFloor) releaseTalk() else requestTalk()
     }
 
     /**

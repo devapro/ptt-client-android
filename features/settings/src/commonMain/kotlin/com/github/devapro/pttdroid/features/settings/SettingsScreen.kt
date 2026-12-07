@@ -255,6 +255,11 @@ private fun SettingsScreenContent(
                 onAction = onAction,
             )
 
+            SectionCard(title = stringResource(Res.string.ptt_mode_title)) {
+                ToggleRow(stringResource(Res.string.ptt_mode_toggle), stringResource(Res.string.ptt_mode_summary),
+                    form.pttToggle, { onAction(SettingsAction.EditSettings(SettingsEdit.PttToggle(it))) })
+            }
+
             AppearanceSection(
                 themeMode = form.themeMode,
                 onAction = onAction,
