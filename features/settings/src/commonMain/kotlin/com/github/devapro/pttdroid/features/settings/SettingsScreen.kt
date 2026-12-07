@@ -255,6 +255,11 @@ private fun SettingsScreenContent(
                 onAction = onAction,
             )
 
+            SectionCard(title = stringResource(Res.string.feedback_title)) {
+                ToggleRow(title = stringResource(Res.string.feedback_title), summary = stringResource(Res.string.feedback_summary),
+                    checked = form.antiFeedback, onCheckedChange = { onAction(SettingsAction.EditSettings(SettingsEdit.AntiFeedback(it))) })
+            }
+
             AppearanceSection(
                 themeMode = form.themeMode,
                 onAction = onAction,

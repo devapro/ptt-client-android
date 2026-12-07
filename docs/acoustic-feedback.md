@@ -1,0 +1,3 @@
+# Optional acoustic feedback suppression
+
+Disabled by default. Applies only to incoming live PCM, after raw history capture. Manual PTT capture is never processed, and incoming suppression is bypassed while requesting or holding the floor. Exact protocol bip frames are exempt. A 1024-point FFT identifies persistent tonal peaks and harmonic energy; suspect frames are attenuated by about 18 dB and confirmed tones muted for five 40-ms frames, renewed on confirmation. This is a heuristic, not echo cancellation; music or sustained speech may trigger it. VOX microphone detection, AEC and AGC integration are deliberately excluded from this independent contribution. Settings apply on connection setup. Independent CI and acoustic testing required.

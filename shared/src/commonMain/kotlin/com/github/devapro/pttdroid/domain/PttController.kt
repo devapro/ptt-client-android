@@ -3,6 +3,7 @@ package com.github.devapro.pttdroid.domain
 import com.github.devapro.pttdroid.PttLog
 import com.github.devapro.pttdroid.audio.AudioConfig
 import com.github.devapro.pttdroid.audio.VoicePlayerContract
+import com.github.devapro.pttdroid.audio.FeedbackGuard
 import com.github.devapro.pttdroid.audio.VoiceRecorderContract
 import com.github.devapro.pttdroid.data.settings.AppSettings
 import com.github.devapro.pttdroid.data.settings.AudioOutput
@@ -212,6 +213,8 @@ class PttController(
             // them across its own prepare()/release(), but it is constructed with the defaults
             // and never sees DataStore itself, so this is where a restored preference reaches
             // it — before `welcome` can prepare the track, let alone before any audio arrives.
+            receiveFeedbackEnabled = settings.antiFeedback
+            receiveFeedback = FeedbackGuard()
             player.setOutput(settings.audioOutput)
             player.setVolume(AppSettings.clampVolume(settings.playbackVolume))
             _state.update {
@@ -265,7 +268,11 @@ class PttController(
                     // silenced rather than ducked, and the rest of the transmission is heard.
                     stopHistoryPlayback()
                     historyCapture.onAudioFrame(event.pcm)
-                    player.play(event.pcm)
+                    val manual = _state.value.isTransmitting || _state.value.isRequestingFloor
+                    val pcm = if (receiveFeedbackEnabled && !manual && !intentionalBips.any { it.contentEquals(event.pcm) }) {
+                        receiveFeedback.suppress(event.pcm, receiveFeedback.inspect(event.pcm))
+                    } else event.pcm
+                    player.play(pcm)
                 }
 
                 is ConnectionEvent.Control -> {
@@ -281,6 +288,10 @@ class PttController(
      * included — an increment on a `MutableStateFlow`, deliberately nothing heavier, because
      * this sits on the 25-frames-a-second receive path.
      */
+    private var receiveFeedbackEnabled = false
+    private var receiveFeedback = FeedbackGuard()
+    private val intentionalBips by lazy { com.github.devapro.pttdroid.audio.AudioConfig.broadcastStartBipFrames() }
+
     private fun markInbound() {
         inboundFrames.update { it + 1 }
     }
