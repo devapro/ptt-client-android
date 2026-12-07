@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -47,6 +52,16 @@ fun ChannelSelector(
     modifier: Modifier = Modifier,
 ) {
     val range = AppSettings.CHANNEL_RANGE
+    val style = MaterialTheme.typography.displayMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val textWidth = remember(range, style, measurer, density) {
+        val widest = range.maxOf { id ->
+            measurer.measure(AnnotatedString(id.toString().padStart(2, '0')), style = style,
+                softWrap = false, maxLines = 1).size.width
+        }
+        maxOf(64.dp, with(density) { widest.toDp() } + 2.dp)
+    }
 
     Column(
         modifier = modifier,
@@ -59,7 +74,7 @@ fun ChannelSelector(
         )
 
         Surface(
-            modifier = Modifier.padding(top = 6.dp).alpha(if (enabled) 1f else 0.45f),
+            modifier = Modifier.padding(top = 6.dp).width(textWidth + 128.dp).alpha(if (enabled) 1f else 0.45f),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
@@ -76,7 +91,10 @@ fun ChannelSelector(
                 )
                 Text(
                     text = channel.toString().padStart(2, '0'),
-                    modifier = Modifier.widthIn(min = 64.dp),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
