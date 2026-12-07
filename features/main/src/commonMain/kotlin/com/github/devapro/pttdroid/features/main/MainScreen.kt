@@ -89,6 +89,7 @@ fun MainScreen(
     audioOutput: AudioOutput = AudioOutput.DEFAULT,
     playbackVolume: Float = AppSettings.DEFAULT_PLAYBACK_VOLUME,
     canRouteAudioOutput: Boolean = com.github.devapro.pttdroid.domain.canRouteAudioOutput,
+    pttToggle: Boolean = false,
 ) {
     val ptt = state.ptt
     val status = PttUiStatus.of(ptt)
@@ -175,7 +176,8 @@ fun MainScreen(
                         enabled = canPress,
                         diameter = discDiameter(availableWidth * 0.40f, availableHeight * 0.78f),
                         micPermissionGranted = state.micPermissionGranted,
-                        isTransmitting = ptt.isTransmitting,
+                        isTransmitting = ptt.isTransmitting || ptt.isRequestingFloor,
+                        toggleMode = pttToggle,
                         onAction = onAction,
                     )
                 }
@@ -215,7 +217,8 @@ fun MainScreen(
                         enabled = canPress,
                         diameter = discDiameter(availableWidth * 0.86f, availableHeight * 0.46f),
                         micPermissionGranted = state.micPermissionGranted,
-                        isTransmitting = ptt.isTransmitting,
+                        isTransmitting = ptt.isTransmitting || ptt.isRequestingFloor,
+                        toggleMode = pttToggle,
                         onAction = onAction,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
@@ -289,6 +292,7 @@ private fun TalkControl(
     micPermissionGranted: Boolean,
     isTransmitting: Boolean,
     onAction: (MainAction) -> Unit,
+    toggleMode: Boolean = false,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         PTTButton(
@@ -297,6 +301,7 @@ private fun TalkControl(
             diameter = diameter,
             onPressStart = { onAction(MainAction.Speak) },
             onPressStop = { onAction(MainAction.StopSpeak) },
+            toggleMode = toggleMode,
             onToggle = {
                 onAction(if (isTransmitting) MainAction.StopSpeak else MainAction.Speak)
             },
@@ -314,7 +319,9 @@ private fun TalkControl(
                     status == PttUiStatus.CONNECTING -> Res.string.status_connecting
                     status == PttUiStatus.RECEIVING -> Res.string.ptt_blocked
                     status == PttUiStatus.REQUESTING -> Res.string.ptt_requesting
+                    status == PttUiStatus.TRANSMITTING && toggleMode -> Res.string.ptt_tap_to_stop
                     status == PttUiStatus.TRANSMITTING -> Res.string.ptt_release_to_stop
+                    toggleMode -> Res.string.ptt_tap_to_talk
                     else -> Res.string.ptt_hold_to_talk
                 },
             ),

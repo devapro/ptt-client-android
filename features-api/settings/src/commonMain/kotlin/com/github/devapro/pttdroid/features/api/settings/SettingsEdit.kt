@@ -17,6 +17,7 @@ import com.github.devapro.pttdroid.data.settings.ThemeMode
  * feature that speaks it.
  */
 sealed interface SettingsEdit {
+    data class PttToggle(val enabled: Boolean) : SettingsEdit
     data class Mode(val value: ServerMode) : SettingsEdit
     data class Address(val value: String) : SettingsEdit
     data class DisplayName(val value: String) : SettingsEdit

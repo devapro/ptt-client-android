@@ -79,6 +79,7 @@ fun PTTButton(
     onPressStop: () -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    toggleMode: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     // The gesture detector below is keyed on `Unit` and never restarts, so without these it
@@ -86,6 +87,8 @@ fun PTTButton(
     val pressStart by rememberUpdatedState(onPressStart)
     val pressStop by rememberUpdatedState(onPressStop)
     val live = rememberUpdatedState(enabled)
+    val toggle by rememberUpdatedState(onToggle)
+    val latched by rememberUpdatedState(toggleMode)
 
     var pressed by remember { mutableStateOf(false) }
     var previousStatus by remember { mutableStateOf(status) }
@@ -120,7 +123,7 @@ fun PTTButton(
         micMissing -> scheme.onSurfaceVariant
         else -> status.color
     }
-    val caption = stringResource(status.captionRes)
+    val caption = stringResource(if (toggleMode && (status == PttUiStatus.TRANSMITTING || status == PttUiStatus.REQUESTING)) Res.string.ptt_toggle_stop_caption else status.captionRes)
     val stateLabel = stringResource(status.labelRes)
     val toggleLabel = stringResource(Res.string.cd_ptt_toggle)
 
@@ -151,12 +154,13 @@ fun PTTButton(
                     down.consume()
 
                     pressed = true
-                    pressStart()
+                    val isToggle = latched
+                    if (isToggle) toggle() else pressStart()
                     try {
                         waitForUpOrCancellation()
                     } finally {
                         pressed = false
-                        pressStop()
+                        if (!isToggle) pressStop()
                     }
                 }
             }
