@@ -145,4 +145,10 @@
     <string name="cd_play_record">Play message</string>
     <string name="cd_stop_record">Stop playback</string>
     <string name="cd_delete_record">Delete message</string>
+    <string name="rx_channels">RX channels: %1$s</string>
+    <string name="rx_playing">Receiving: %1$s</string>
+    <string name="rx_waiting">Queued: %1$d</string>
+    <string name="rx_configure">Receive channels</string>
+    <string name="rx_save">Save</string>
+    <string name="rx_cancel">Cancel</string>
 </resources>

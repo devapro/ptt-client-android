@@ -89,6 +89,7 @@ fun MainScreen(
     audioOutput: AudioOutput = AudioOutput.DEFAULT,
     playbackVolume: Float = AppSettings.DEFAULT_PLAYBACK_VOLUME,
     canRouteAudioOutput: Boolean = com.github.devapro.pttdroid.domain.canRouteAudioOutput,
+    multiRxPanel: (@Composable () -> Unit)? = null,
 ) {
     val ptt = state.ptt
     val status = PttUiStatus.of(ptt)
@@ -169,6 +170,7 @@ fun MainScreen(
                             enabled = !ptt.isTransmitting,
                             onChannelChange = { onAction(MainAction.SetChannel(it)) },
                         )
+                        multiRxPanel?.invoke()
                     }
                     TalkControl(
                         status = status,
@@ -209,11 +211,12 @@ fun MainScreen(
                         enabled = !ptt.isTransmitting,
                         onChannelChange = { onAction(MainAction.SetChannel(it)) },
                     )
-                    Spacer(modifier = Modifier.height(22.dp))
+                    multiRxPanel?.invoke()
+                    Spacer(modifier = Modifier.height(8.dp))
                     TalkControl(
                         status = status,
                         enabled = canPress,
-                        diameter = discDiameter(availableWidth * 0.86f, availableHeight * 0.46f),
+                        diameter = discDiameter(availableWidth * 0.86f, availableHeight * (if (multiRxPanel == null) 0.46f else 0.32f)),
                         micPermissionGranted = state.micPermissionGranted,
                         isTransmitting = ptt.isTransmitting,
                         onAction = onAction,
